@@ -1,0 +1,110 @@
+const letters = "ABCDEFGH";
+const coachTeam = "서울 한빛고";
+const groups = document.querySelector("#groups");
+const next = document.querySelector("#next");
+const all = document.querySelector("#all");
+const reset = document.querySelector("#reset");
+const status = document.querySelector("#status");
+const live = document.querySelector("#live");
+const canon = document.querySelector("#canon");
+const draws = [];
+let showOriginal = false;
+
+function shuffled(teams) {
+  const result = [...teams];
+  for (let index = result.length - 1; index > 0; index--) {
+    const other = Math.floor(Math.random() * (index + 1));
+    [result[index], result[other]] = [result[other], result[index]];
+  }
+  return result;
+}
+
+function render() {
+  const isComplete = draws.length === pots.length;
+  next.innerHTML = isComplete ? "추첨 완료" : `${draws.length + 1}시드 추첨 <span aria-hidden="true">→</span>`;
+  next.disabled = isComplete;
+  all.disabled = isComplete;
+  reset.disabled = draws.length === 0 && !showOriginal;
+  live.setAttribute("aria-pressed", String(!showOriginal));
+  canon.setAttribute("aria-pressed", String(showOriginal));
+  groups.replaceChildren();
+
+  let hanbitGroup;
+  for (const [groupIndex, letter] of [...letters].entries()) {
+    const teams = showOriginal ? original[groupIndex] : pots.map((_, potIndex) => draws[potIndex]?.[groupIndex]);
+    const includesHanbit = teams.includes(coachTeam);
+    if (includesHanbit) hanbitGroup = letter;
+    const card = document.createElement("article");
+    card.className = includesHanbit ? "group featured" : "group";
+    const heading = document.createElement("h3");
+    heading.innerHTML = `<strong>${letter}</strong> 조`;
+    const list = document.createElement("ul");
+    list.className = "slots";
+    teams.forEach((team, index) => {
+      const row = document.createElement("li");
+      const seed = document.createElement("span");
+      seed.className = "seed";
+      seed.textContent = `S${index + 1}`;
+      seed.setAttribute("aria-label", `${index + 1}시드`);
+      const name = document.createElement("span");
+      name.textContent = team ?? "미배정";
+      name.className = team === coachTeam ? "hanbit" : team ? "" : "empty";
+      row.append(seed, name);
+      list.append(row);
+    });
+    card.append(heading, list);
+    groups.append(card);
+  }
+
+  const progress = showOriginal ? "원작 조 편성" : draws.length ? `배정 ${draws.length * 8}/32팀` : "추첨 대기 · 32팀";
+  status.textContent = hanbitGroup ? `${progress} · 한빛고 ${hanbitGroup}조` : progress;
+}
+
+function draw(count) {
+  showOriginal = false;
+  for (const pot of pots.slice(draws.length, draws.length + count)) {
+    draws.push(shuffled(pot));
+  }
+  render();
+}
+next.addEventListener("click", () => draw(1));
+all.addEventListener("click", () => draw(pots.length));
+reset.addEventListener("click", () => {
+  draws.length = 0;
+  showOriginal = false;
+  render();
+});
+live.addEventListener("click", () => {
+  showOriginal = false;
+  render();
+});
+canon.addEventListener("click", () => {
+  showOriginal = true;
+  render();
+});
+
+const roster = document.querySelector("#pots");
+const labels = ["랭킹 1–8위", "랭킹 9–16위", "랭킹 17–24위", "추가 시드"];
+pots.forEach((teams, index) => {
+  const details = document.createElement("details");
+  details.open = index === 0;
+  const heading = document.createElement("summary");
+  heading.innerHTML = `${index + 1}시드 <span>${labels[index]}</span>`;
+  const list = document.createElement("ul");
+  list.className = "roster";
+  teams.forEach((team, teamIndex) => {
+    const row = document.createElement("li");
+    if (index < 3) {
+      const rank = document.createElement("span");
+      rank.className = "rank";
+      rank.textContent = String(index * 8 + teamIndex + 1);
+      row.append(rank);
+    }
+    if (team === coachTeam) row.className = "hanbit";
+    row.append(team);
+    list.append(row);
+  });
+  details.append(heading, list);
+  roster.append(details);
+});
+render();
