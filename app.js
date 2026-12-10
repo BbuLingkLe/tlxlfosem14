@@ -1,5 +1,7 @@
 const letters = "ABCDEFGH";
 const coachTeam = "서울 한빛고";
+const rankedTeams = pots.slice(0, 3).flat();
+const ranks = new Map(rankedTeams.map((team, index) => [team, index + 1]));
 const groups = document.querySelector("#groups");
 const next = document.querySelector("#next");
 const all = document.querySelector("#all");
@@ -50,6 +52,12 @@ function render() {
       name.textContent = team ?? "미배정";
       name.className = team === coachTeam ? "hanbit" : team ? "" : "empty";
       row.append(seed, name);
+      if (team) {
+        const rank = document.createElement("span");
+        rank.className = "slot-rank";
+        rank.textContent = ranks.has(team) ? `${ranks.get(team)}위` : "미랭크";
+        row.append(rank);
+      }
       list.append(row);
     });
     card.append(heading, list);
@@ -92,12 +100,12 @@ pots.forEach((teams, index) => {
   heading.innerHTML = `${index + 1}시드 <span>${labels[index]}</span>`;
   const list = document.createElement("ul");
   list.className = "roster";
-  teams.forEach((team, teamIndex) => {
+  teams.forEach(team => {
     const row = document.createElement("li");
-    if (index < 3) {
+    if (ranks.has(team)) {
       const rank = document.createElement("span");
       rank.className = "rank";
-      rank.textContent = String(index * 8 + teamIndex + 1);
+      rank.textContent = String(ranks.get(team));
       row.append(rank);
     }
     if (team === coachTeam) row.className = "hanbit";
