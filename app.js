@@ -84,6 +84,7 @@ reset.addEventListener("click", () => {
   leagueGroups = [];
   roundsPlayed = 0;
   knockoutStages = [];
+  roundOf16 = [];
   showOriginal = false;
   render();
 });
