@@ -55,6 +55,7 @@ function render() {
       if (team) {
         const rank = document.createElement("span");
         rank.className = "slot-rank";
+        rank.title = "작년 전국 랭킹";
         rank.textContent = ranks.has(team) ? `${ranks.get(team)}위` : "미랭크";
         row.append(rank);
       }
@@ -95,7 +96,7 @@ canon.addEventListener("click", () => {
 });
 
 const roster = document.querySelector("#pots");
-const labels = ["랭킹 1–8위", "랭킹 9–16위", "랭킹 17–24위", "추가 시드"];
+const labels = ["작년 1–8위", "작년 9–16위", "작년 17–24위", "추가 시드"];
 pots.forEach((teams, index) => {
   const details = document.createElement("details");
   details.open = index === 0;

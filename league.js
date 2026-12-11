@@ -26,9 +26,7 @@ function goals(expected) {
 }
 
 function playMatch(match) {
-  const rankDifference = (ranks.get(match.away) ?? 25) - (ranks.get(match.home) ?? 25);
-  const advantage = rankDifference * 0.035;
-  match.score = [goals(1.45 + advantage), goals(1.45 - advantage)];
+  match.score = [goals(1.45), goals(1.45)];
 }
 
 function standings(group) {
@@ -48,7 +46,7 @@ function standings(group) {
   }
   return [...records.values()].sort((a, b) =>
     b.points - a.points || b.difference - a.difference || b.scored - a.scored ||
-    (ranks.get(a.team) ?? 25) - (ranks.get(b.team) ?? 25)
+    group.lotOrder.get(a.team) - group.lotOrder.get(b.team)
   );
 }
 
@@ -129,7 +127,8 @@ leagueStart.addEventListener("click", () => {
     const rounds = pairings.map(round => round.map(([home, away]) => ({
       home: teams[home], away: teams[away], score: null
     })));
-    return { letter, teams, rounds };
+    const lotOrder = new Map(shuffled(teams).map((team, index) => [team, index]));
+    return { letter, teams, rounds, lotOrder };
   });
   leagueGroup.replaceChildren(...leagueGroups.map(({ letter, teams }, index) => {
     const option = leagueElement("option", `${letter}조${teams.includes(coachTeam) ? " · 한빛고" : ""}`);
