@@ -66,6 +66,7 @@ function render() {
 
   const progress = showOriginal ? "원작 조 편성" : draws.length ? `배정 ${draws.length * 8}/32팀` : "추첨 대기 · 32팀";
   status.textContent = hanbitGroup ? `${progress} · 한빛고 ${hanbitGroup}조` : progress;
+  renderLeague(isComplete, showOriginal);
 }
 
 function draw(count) {
@@ -79,6 +80,8 @@ next.addEventListener("click", () => draw(1));
 all.addEventListener("click", () => draw(pots.length));
 reset.addEventListener("click", () => {
   draws.length = 0;
+  leagueGroups = [];
+  roundsPlayed = 0;
   showOriginal = false;
   render();
 });
