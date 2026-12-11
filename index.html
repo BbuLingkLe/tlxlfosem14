@@ -49,8 +49,14 @@
         </div>
         <button id="knockout-next" class="primary">16강 진행</button>
       </div>
+      <div id="knockout-rounds" role="group" aria-label="토너먼트 라운드"></div>
       <div id="knockout-results"></div>
     </section>
+    <details id="tournament-ranking" hidden>
+      <summary>대회 랭킹 변화 <span id="ranking-update"></span></summary>
+      <p class="league-rules">이번 대회 32팀 기준 · 상대 전력과 경기 결과, 골득실을 반영해 매 라운드 갱신해요.</p>
+      <div id="ranking-table"></div>
+    </details>
   </section>
   <div class="layout">
     <section aria-labelledby="group-title">

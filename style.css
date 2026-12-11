@@ -98,15 +98,22 @@ summary span { float: right; color: var(--muted); font-weight: 500; }
 #knockout { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
 #knockout-title { margin: 0; }
 #knockout-status { margin: 6px 0; color: var(--muted); font-size: 13px; }
-#knockout-results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
-.knockout-stage { padding: 10px; border: 1px solid var(--line); border-radius: 8px; }
-.knockout-stage h4 { margin-top: 0; }
-.knockout-stage li + li { border-top: 1px solid var(--line); }
-.knockout-stage small { grid-column: 1 / -1; color: var(--muted); }
-
-.bracket-side { min-width: 0; display: grid; align-content: start; gap: 8px; }
-.bracket-side .bracket-title { margin: 0; }
-#knockout-results > .knockout-stage { grid-column: 1 / -1; }
-@media (max-width: 740px) {
-  #knockout-results { grid-template-columns: 1fr; }
-}
+#knockout-rounds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin: 12px 0; }
+#knockout-rounds button { padding: 7px 4px; }
+#knockout-rounds button[aria-pressed=true] { border-color: var(--lime); color: var(--lime); background: #293d27; }
+#knockout-results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+#knockout-results.final-view { grid-template-columns: minmax(0, 340px); }
+.bracket-matches { display: grid; gap: 5px; }
+.bracket-matches li { border: 1px solid var(--line); border-radius: 7px; padding: 4px 7px; }
+.match-label { display: block; color: var(--muted); font-size: 10px; }
+.bracket-team { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; font-size: 12px; padding: 2px 0; }
+.bracket-team strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bracket-team.alive { color: var(--lime); font-weight: 800; }
+.bracket-team.eliminated { color: var(--muted); }
+#tournament-ranking { margin-top: 16px; }
+#tournament-ranking .league-rules { padding: 0 12px; }
+#ranking-table { max-height: 28rem; overflow: auto; }
+#ranking-table table { width: 100%; border-collapse: collapse; font-size: 12px; }
+#ranking-table :is(th, td) { padding: 6px 4px; text-align: center; border-bottom: 1px solid var(--line); }
+#ranking-table :is(th, td):nth-child(2) { text-align: left; }
+#ranking-table th { position: sticky; top: 0; background: var(--surface); color: var(--muted); white-space: nowrap; }

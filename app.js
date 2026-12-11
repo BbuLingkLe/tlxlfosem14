@@ -85,6 +85,8 @@ reset.addEventListener("click", () => {
   roundsPlayed = 0;
   knockoutStages = [];
   roundOf16 = [];
+  selectedKnockoutStage = 0;
+  tournamentRanking.open = false;
   showOriginal = false;
   render();
 });
