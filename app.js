@@ -31,6 +31,7 @@ function render() {
   canon.setAttribute("aria-pressed", String(showOriginal));
   groups.replaceChildren();
 
+  const qualified = new Set(showOriginal ? [] : roundOf16.flat());
   let hanbitGroup;
   for (const [groupIndex, letter] of [...letters].entries()) {
     const teams = showOriginal ? original[groupIndex] : pots.map((_, potIndex) => draws[potIndex]?.[groupIndex]);
@@ -51,7 +52,18 @@ function render() {
       const name = document.createElement("span");
       name.textContent = team ?? "미배정";
       name.className = team === coachTeam ? "hanbit" : team ? "" : "empty";
-      row.append(seed, name);
+      const teamLabel = document.createElement("span");
+      teamLabel.className = "slot-team";
+      teamLabel.append(name);
+      if (qualified.has(team)) {
+        row.classList.add("qualified");
+        const badge = document.createElement("span");
+        badge.className = "qualification-badge";
+        badge.textContent = "16강";
+        badge.setAttribute("aria-label", "16강 진출");
+        teamLabel.append(badge);
+      }
+      row.append(seed, teamLabel);
       if (team) {
         const rank = document.createElement("span");
         rank.className = "slot-rank";

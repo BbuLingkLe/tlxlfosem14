@@ -412,8 +412,12 @@ leagueRound.addEventListener("click", () => {
     });
   }
   roundsPlayed++;
-  if (roundsPlayed === pairings.length) roundOf16 = firstKnockoutPairs();
-  renderLeague(true, false);
+  if (roundsPlayed === pairings.length) {
+    roundOf16 = firstKnockoutPairs();
+    render();
+  } else {
+    renderLeague(true, false);
+  }
 });
 
 leagueGroup.addEventListener("change", () => renderLeague(true, false));
