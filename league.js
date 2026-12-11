@@ -5,6 +5,12 @@ const leagueGroup = document.querySelector("#league-group");
 const leagueStatus = document.querySelector("#league-status");
 const leagueDetails = document.querySelector("#league-details");
 const leagueQualified = document.querySelector("#league-qualified");
+const knockout = document.querySelector("#knockout");
+const knockoutNext = document.querySelector("#knockout-next");
+const knockoutStatus = document.querySelector("#knockout-status");
+const knockoutResults = document.querySelector("#knockout-results");
+const stageNames = ["16강", "8강", "4강", "결승"];
+let knockoutStages = [];
 
 const pairings = [
   [[0, 3], [1, 2]],
@@ -48,6 +54,91 @@ function standings(group) {
     b.points - a.points || b.difference - a.difference || b.scored - a.scored ||
     group.lotOrder.get(a.team) - group.lotOrder.get(b.team)
   );
+}
+
+function planHanbitMatches(group) {
+  const qualifies = Math.random() < 0.7;
+  const rounds = group.rounds.map(round => round.map(match => ({ ...match })));
+  const matches = rounds.flat();
+  const simulatedGroup = { ...group, rounds };
+
+  // Sample a complete group table that agrees with the qualification roll.
+  for (let attempt = 0; attempt < 64; attempt++) {
+    matches.forEach(playMatch);
+    const inTopTwo = standings(simulatedGroup).slice(0, 2).some(record => record.team === coachTeam);
+    if (inTopTwo === qualifies) return rounds;
+  }
+
+  // A sweep guarantees the intended outcome if sampling repeatedly misses.
+  for (const match of matches) {
+    if (match.home === coachTeam) match.score = qualifies ? [1, 0] : [0, 1];
+    if (match.away === coachTeam) match.score = qualifies ? [0, 1] : [1, 0];
+  }
+  return rounds;
+}
+
+function quarterfinalChance(opponentRank) {
+  if (opponentRank <= 4) return 0.2;
+  if (opponentRank <= 8) return 0.4;
+  if (opponentRank <= 12) return 0.6;
+  return 0.7;
+}
+
+function knockoutMatch(home, away, stage) {
+  let homeChance = 0.5;
+  if (stage === 1 && (home === coachTeam || away === coachTeam)) {
+    const opponent = home === coachTeam ? away : home;
+    const chance = quarterfinalChance(ranks.get(opponent) ?? Infinity);
+    homeChance = home === coachTeam ? chance : 1 - chance;
+  }
+
+  const homeWins = Math.random() < homeChance;
+  const first = goals(1.45);
+  const second = goals(1.45);
+  const high = Math.max(first, second);
+  const low = Math.min(first, second);
+  return { home, away, score: homeWins ? [high, low] : [low, high], winner: homeWins ? home : away };
+}
+
+function firstKnockoutPairs() {
+  const qualified = leagueGroups.map(group => standings(group).slice(0, 2).map(record => record.team));
+  return [0, 2, 4, 6, 1, 3, 5, 7].map(index =>
+    [qualified[index][0], qualified[index ^ 1][1]]
+  );
+}
+
+function renderKnockout(leagueComplete) {
+  knockout.hidden = !leagueComplete;
+  if (!leagueComplete) return;
+
+  const stage = knockoutStages.length;
+  const complete = stage === stageNames.length;
+  knockoutNext.disabled = complete;
+  knockoutNext.textContent = complete ? "대회 종료" : `${stageNames[stage]} 진행`;
+  knockoutStatus.textContent = complete
+    ? `우승 · ${knockoutStages.at(-1)[0].winner}`
+    : stage ? `${stageNames[stage - 1]} 결과 확정` : "조별리그 상위 16팀이 토너먼트에 진출했어요.";
+
+  knockoutResults.replaceChildren();
+  knockoutStages.forEach((matches, index) => {
+    const round = document.createElement("section");
+    round.className = "knockout-stage league-schedule";
+    round.append(leagueElement("h4", stageNames[index]));
+    const list = document.createElement("ul");
+    for (const { home, away, score, winner } of matches) {
+      const row = document.createElement("li");
+      const result = score[0] === score[1] ? `${score.join(" : ")} · 승부차기` : score.join(" : ");
+      row.append(
+        leagueElement("span", home, home === coachTeam ? "hanbit" : ""),
+        leagueElement("strong", result),
+        leagueElement("span", away, away === coachTeam ? "hanbit" : ""),
+        leagueElement("small", `${winner} 승`)
+      );
+      list.append(row);
+    }
+    round.append(list);
+    knockoutResults.append(round);
+  });
 }
 
 function leagueElement(tag, value, className = "") {
@@ -110,6 +201,7 @@ function renderLeague(drawComplete, showOriginal) {
     schedule.append(list);
   });
   leagueDetails.replaceChildren(table, schedule);
+  renderKnockout(complete);
   leagueQualified.hidden = !complete;
   if (complete) {
     const list = document.createElement("ul");
@@ -130,6 +222,8 @@ leagueStart.addEventListener("click", () => {
     const lotOrder = new Map(shuffled(teams).map((team, index) => [team, index]));
     return { letter, teams, rounds, lotOrder };
   });
+  const hanbitGroup = leagueGroups.find(group => group.teams.includes(coachTeam));
+  hanbitGroup.plannedRounds = planHanbitMatches(hanbitGroup);
   leagueGroup.replaceChildren(...leagueGroups.map(({ letter, teams }, index) => {
     const option = leagueElement("option", `${letter}조${teams.includes(coachTeam) ? " · 한빛고" : ""}`);
     option.value = String(index);
@@ -142,10 +236,30 @@ leagueStart.addEventListener("click", () => {
 
 leagueRound.addEventListener("click", () => {
   for (const group of leagueGroups) {
-    for (const match of group.rounds[roundsPlayed]) playMatch(match);
+    group.rounds[roundsPlayed].forEach((match, index) => {
+      if (group.plannedRounds) {
+        match.score = group.plannedRounds[roundsPlayed][index].score;
+      } else {
+        playMatch(match);
+      }
+    });
   }
   roundsPlayed++;
   renderLeague(true, false);
 });
 
 leagueGroup.addEventListener("change", () => renderLeague(true, false));
+
+knockoutNext.addEventListener("click", () => {
+  const stage = knockoutStages.length;
+  let pairs = firstKnockoutPairs();
+  if (stage > 0) {
+    const winners = knockoutStages[stage - 1].map(match => match.winner);
+    pairs = [];
+    for (let index = 0; index < winners.length; index += 2) {
+      pairs.push([winners[index], winners[index + 1]]);
+    }
+  }
+  knockoutStages.push(pairs.map(([home, away]) => knockoutMatch(home, away, stage)));
+  renderKnockout(true);
+});

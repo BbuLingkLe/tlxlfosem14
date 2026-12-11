@@ -83,6 +83,7 @@ reset.addEventListener("click", () => {
   draws.length = 0;
   leagueGroups = [];
   roundsPlayed = 0;
+  knockoutStages = [];
   showOriginal = false;
   render();
 });
