@@ -47,6 +47,11 @@ function goals(expected) {
   return count;
 }
 
+function previousSeasonStrength(team) {
+  const rank = ranks.get(team);
+  return rank === undefined ? 0 : ranks.size + 1 - rank;
+}
+
 function teamWinChance(home, away, stage) {
   if (stage === 1 && (home === coachTeam || away === coachTeam)) {
     const opponent = home === coachTeam ? away : home;
@@ -57,7 +62,9 @@ function teamWinChance(home, away, stage) {
 
   const homeStandouts = standoutPlayers.get(home)?.length ?? 0;
   const awayStandouts = standoutPlayers.get(away)?.length ?? 0;
-  return 0.5 + 0.03 * (homeStandouts - awayStandouts);
+  const playerBonus = 0.03 * (homeStandouts - awayStandouts);
+  const rankBonus = 0.0025 * (previousSeasonStrength(home) - previousSeasonStrength(away));
+  return 0.5 + playerBonus + rankBonus;
 }
 
 function scoreForWinner(homeWins, allowDraw) {
@@ -245,7 +252,7 @@ function renderKnockout(leagueComplete) {
 
 function calculateTournamentRanking() {
   const records = new Map(leagueGroups.flatMap(group => group.teams.map(team => [
-    team, { team, rating: 1500, difference: 0 }
+    team, { team, rating: 1500 + 2 * previousSeasonStrength(team), difference: 0 }
   ])));
   const matchesByRound = pairings.slice(0, roundsPlayed).map((_, index) =>
     leagueGroups.flatMap(group => group.rounds[index])
