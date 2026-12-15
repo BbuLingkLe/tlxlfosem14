@@ -120,3 +120,9 @@ summary span { float: right; color: var(--muted); font-weight: 500; }
 #ranking-table :is(th, td) { padding: 6px 4px; text-align: center; border-bottom: 1px solid var(--line); }
 #ranking-table :is(th, td):nth-child(2) { text-align: left; }
 #ranking-table th { position: sticky; top: 0; background: var(--surface); color: var(--muted); white-space: nowrap; }
+
+#season-end { margin-top: 16px; }
+#season-ending { color: var(--lime); font-weight: 800; }
+#season-history { margin-bottom: 20px; }
+#season-winners { padding: 0 14px 12px 34px; margin: 0; }
+#season-winners li { padding: 3px 0; font-size: 13px; }

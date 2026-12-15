@@ -1,7 +1,20 @@
 const letters = "ABCDEFGH";
 const coachTeam = "서울 한빛고";
 const rankedTeams = pots.slice(0, 3).flat();
-const ranks = new Map(rankedTeams.map((team, index) => [team, index + 1]));
+let ranks = new Map(rankedTeams.map((team, index) => [team, index + 1]));
+const firstSeasonRanks = new Map(ranks);
+const allTeams = pots.flat();
+const maxSeasons = 10;
+const seasonResults = [];
+let season = 1;
+let seasonPots = pots;
+let leagueUsesOriginal = false;
+const seasonLabel = document.querySelector("#season-label");
+const seasonEnd = document.querySelector("#season-end");
+const seasonEnding = document.querySelector("#season-ending");
+const seasonNext = document.querySelector("#season-next");
+const seasonHistory = document.querySelector("#season-history");
+const seasonWinners = document.querySelector("#season-winners");
 const groups = document.querySelector("#groups");
 const next = document.querySelector("#next");
 const all = document.querySelector("#all");
@@ -22,19 +35,22 @@ function shuffled(teams) {
 }
 
 function render() {
-  const isComplete = draws.length === pots.length;
+  const isComplete = draws.length === seasonPots.length;
+  const started = leagueGroups.length > 0;
+  seasonLabel.textContent = `${season}년차 / ${maxSeasons}년`;
+  canon.hidden = season !== 1;
   next.innerHTML = isComplete ? "추첨 완료" : `${draws.length + 1}시드 추첨 <span aria-hidden="true">→</span>`;
-  next.disabled = isComplete;
-  all.disabled = isComplete;
-  reset.disabled = draws.length === 0 && !showOriginal;
+  next.disabled = isComplete || started || showOriginal;
+  all.disabled = isComplete || started || showOriginal;
+  reset.disabled = draws.length === 0 && !showOriginal && !started;
   live.setAttribute("aria-pressed", String(!showOriginal));
   canon.setAttribute("aria-pressed", String(showOriginal));
   groups.replaceChildren();
 
-  const qualified = new Set(showOriginal ? [] : roundOf16.flat());
+  const qualified = new Set(showOriginal === leagueUsesOriginal ? roundOf16.flat() : []);
   let hanbitGroup;
   for (const [groupIndex, letter] of [...letters].entries()) {
-    const teams = showOriginal ? original[groupIndex] : pots.map((_, potIndex) => draws[potIndex]?.[groupIndex]);
+    const teams = showOriginal ? original[groupIndex] : seasonPots.map((_, potIndex) => draws[potIndex]?.[groupIndex]);
     const includesHanbit = teams.includes(coachTeam);
     if (includesHanbit) hanbitGroup = letter;
     const card = document.createElement("article");
@@ -80,18 +96,19 @@ function render() {
   const progress = showOriginal ? "원작 조 편성" : draws.length ? `배정 ${draws.length * 8}/32팀` : "추첨 대기 · 32팀";
   status.textContent = hanbitGroup ? `${progress} · 한빛고 ${hanbitGroup}조` : progress;
   renderLeague(isComplete, showOriginal);
+  renderSeasonProgress();
 }
 
 function draw(count) {
   showOriginal = false;
-  for (const pot of pots.slice(draws.length, draws.length + count)) {
+  for (const pot of seasonPots.slice(draws.length, draws.length + count)) {
     draws.push(shuffled(pot));
   }
   render();
 }
 next.addEventListener("click", () => draw(1));
-all.addEventListener("click", () => draw(pots.length));
-reset.addEventListener("click", () => {
+all.addEventListener("click", () => draw(seasonPots.length));
+function clearSeason() {
   draws.length = 0;
   leagueGroups = [];
   roundsPlayed = 0;
@@ -100,8 +117,41 @@ reset.addEventListener("click", () => {
   selectedKnockoutStage = 0;
   tournamentRanking.open = false;
   showOriginal = false;
+  leagueUsesOriginal = false;
+}
+
+reset.addEventListener("click", () => {
+  if (seasonResults.length === season) seasonResults.pop();
+  clearSeason();
   render();
 });
+
+function renderSeasonProgress() {
+  const result = seasonResults[season - 1];
+  seasonEnd.hidden = !result || league.hidden;
+  seasonNext.hidden = season === maxSeasons;
+  seasonNext.textContent = `${season + 1}년차 시작 →`;
+  seasonEnding.textContent = result
+    ? `${season}년차 우승 · ${result.champion}${season === maxSeasons ? " · 10년 일정 완료" : ""}`
+    : "";
+  seasonHistory.hidden = seasonResults.length === 0;
+  seasonWinners.replaceChildren(...seasonResults.map((entry, index) =>
+    leagueElement("li", `${index + 1}년차 · 우승 ${entry.champion} · 준우승 ${entry.runnerUp}`)
+  ));
+}
+
+seasonNext.addEventListener("click", () => {
+  const result = seasonResults[season - 1];
+  if (!result || season >= maxSeasons) return;
+  ranks = new Map(result.ranking.map((team, index) => [team, index + 1]));
+  seasonPots = Array.from({ length: 4 }, (_, index) => result.ranking.slice(index * 8, index * 8 + 8));
+  season++;
+  clearSeason();
+  renderRoster();
+  render();
+  next.focus();
+});
+
 live.addEventListener("click", () => {
   showOriginal = false;
   render();
@@ -113,26 +163,31 @@ canon.addEventListener("click", () => {
 
 const roster = document.querySelector("#pots");
 const labels = ["작년 1–8위", "작년 9–16위", "작년 17–24위", "추가 시드"];
-pots.forEach((teams, index) => {
-  const details = document.createElement("details");
-  details.open = index === 0;
-  const heading = document.createElement("summary");
-  heading.innerHTML = `${index + 1}시드 <span>${labels[index]}</span>`;
-  const list = document.createElement("ul");
-  list.className = "roster";
-  teams.forEach(team => {
-    const row = document.createElement("li");
-    if (ranks.has(team)) {
-      const rank = document.createElement("span");
-      rank.className = "rank";
-      rank.textContent = String(ranks.get(team));
-      row.append(rank);
-    }
-    if (team === coachTeam) row.className = "hanbit";
-    row.append(team);
-    list.append(row);
+function renderRoster() {
+  roster.replaceChildren();
+  const ranges = season === 1 ? labels : [...labels.slice(0, 3), "작년 25–32위"];
+  seasonPots.forEach((teams, index) => {
+    const details = document.createElement("details");
+    details.open = index === 0;
+    const heading = document.createElement("summary");
+    heading.innerHTML = `${index + 1}시드 <span>${ranges[index]}</span>`;
+    const list = document.createElement("ul");
+    list.className = "roster";
+    teams.forEach(team => {
+      const row = document.createElement("li");
+      if (ranks.has(team)) {
+        const rank = document.createElement("span");
+        rank.className = "rank";
+        rank.textContent = String(ranks.get(team));
+        row.append(rank);
+      }
+      if (team === coachTeam) row.className = "hanbit";
+      row.append(team);
+      list.append(row);
+    });
+    details.append(heading, list);
+    roster.append(details);
   });
-  details.append(heading, list);
-  roster.append(details);
-});
+}
+renderRoster();
 render();

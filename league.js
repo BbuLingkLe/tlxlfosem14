@@ -49,7 +49,15 @@ function goals(expected) {
 
 function previousSeasonStrength(team) {
   const rank = ranks.get(team);
-  return rank === undefined ? 0 : ranks.size + 1 - rank;
+  return rank === undefined ? 0 : (ranks.size + 1 - rank) * 24 / ranks.size;
+}
+
+function schoolPrestige(team) {
+  const foundingRank = firstSeasonRanks.get(team) ?? 25;
+  const historicalStanding = (25 - foundingRank) / 24;
+  const previousSeasons = seasonResults.slice(0, season - 1).slice(-4);
+  const tournamentRecord = previousSeasons.reduce((total, result) => total + (result.finishes.get(team) ?? 0), 0);
+  return 0.04 * historicalStanding + 0.04 * tournamentRecord / (4 * Math.max(1, previousSeasons.length));
 }
 
 function teamWinChance(home, away, stage) {
@@ -64,7 +72,7 @@ function teamWinChance(home, away, stage) {
   const awayStandouts = standoutPlayers.get(away)?.length ?? 0;
   const playerBonus = 0.03 * (homeStandouts - awayStandouts);
   const rankBonus = 0.0025 * (previousSeasonStrength(home) - previousSeasonStrength(away));
-  return 0.5 + playerBonus + rankBonus;
+  return 0.5 + playerBonus + rankBonus + schoolPrestige(home) - schoolPrestige(away);
 }
 
 function scoreForWinner(homeWins, allowDraw) {
@@ -252,7 +260,7 @@ function renderKnockout(leagueComplete) {
 
 function calculateTournamentRanking() {
   const records = new Map(leagueGroups.flatMap(group => group.teams.map(team => [
-    team, { team, rating: 1500 + 2 * previousSeasonStrength(team), difference: 0 }
+    team, { team, rating: 1500 + 2 * previousSeasonStrength(team) + 250 * schoolPrestige(team), difference: 0 }
   ])));
   const matchesByRound = pairings.slice(0, roundsPlayed).map((_, index) =>
     leagueGroups.flatMap(group => group.rounds[index])
@@ -317,8 +325,8 @@ function leagueElement(tag, value, className = "") {
 
 function renderLeague(drawComplete, showOriginal) {
   const started = leagueGroups.length > 0;
-  leagueStart.hidden = !drawComplete || showOriginal || started;
-  league.hidden = !started || showOriginal;
+  leagueStart.hidden = (!drawComplete && !showOriginal) || started;
+  league.hidden = !started || showOriginal !== leagueUsesOriginal;
   if (league.hidden) return;
 
   const complete = roundsPlayed === pairings.length;
@@ -388,8 +396,9 @@ function renderLeague(drawComplete, showOriginal) {
 }
 
 leagueStart.addEventListener("click", () => {
+  leagueUsesOriginal = showOriginal;
   leagueGroups = [...letters].map((letter, index) => {
-    const teams = draws.map(pot => pot[index]);
+    const teams = leagueUsesOriginal ? [...original[index]] : draws.map(pot => pot[index]);
     const rounds = pairings.map(round => round.map(([home, away]) => ({
       home: teams[home], away: teams[away], score: null
     })));
@@ -404,7 +413,7 @@ leagueStart.addEventListener("click", () => {
     return option;
   }));
   leagueGroup.value = String(leagueGroups.findIndex(group => group.teams.includes(coachTeam)));
-  renderLeague(true, false);
+  render();
   document.querySelector("#league-title").focus();
 });
 
@@ -423,11 +432,11 @@ leagueRound.addEventListener("click", () => {
     roundOf16 = firstKnockoutPairs();
     render();
   } else {
-    renderLeague(true, false);
+    renderLeague(true, showOriginal);
   }
 });
 
-leagueGroup.addEventListener("change", () => renderLeague(true, false));
+leagueGroup.addEventListener("change", () => renderLeague(true, showOriginal));
 
 knockoutNext.addEventListener("click", () => {
   const stage = knockoutStages.length;
@@ -435,4 +444,25 @@ knockoutNext.addEventListener("click", () => {
   selectedKnockoutStage = stage;
   renderKnockout(true);
   renderTournamentRanking();
+  if (knockoutStages.length === stageNames.length) {
+    const final = knockoutStages.at(-1)[0];
+    const finishes = new Map(allTeams.map(team => [team, 0]));
+    knockoutStages.forEach((matches, index) => {
+      for (const match of matches) {
+        finishes.set(match.home, index + 1);
+        finishes.set(match.away, index + 1);
+      }
+    });
+    // The champion gets full prestige credit, with smaller shares for earlier exits.
+    const finishPoints = [0, 0.5, 1, 2, 3];
+    for (const [team, round] of finishes) finishes.set(team, finishPoints[round]);
+    finishes.set(final.winner, 4);
+    seasonResults.push({
+      champion: final.winner,
+      runnerUp: final.winner === final.home ? final.away : final.home,
+      ranking: calculateTournamentRanking().map(record => record.team),
+      finishes
+    });
+    renderSeasonProgress();
+  }
 });
