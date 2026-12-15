@@ -115,14 +115,15 @@ summary span { float: right; color: var(--muted); font-weight: 500; }
 .bracket-team.eliminated { color: var(--muted); }
 #tournament-ranking { margin-top: 16px; }
 #tournament-ranking .league-rules { padding: 0 12px; }
-#ranking-table { max-height: 28rem; overflow: auto; }
-#ranking-table table { width: 100%; border-collapse: collapse; font-size: 12px; }
-#ranking-table :is(th, td) { padding: 6px 4px; text-align: center; border-bottom: 1px solid var(--line); }
-#ranking-table :is(th, td):nth-child(2) { text-align: left; }
-#ranking-table th { position: sticky; top: 0; background: var(--surface); color: var(--muted); white-space: nowrap; }
+.ranking-scroll { max-height: 28rem; overflow: auto; }
+.ranking-scroll table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.ranking-scroll :is(th, td) { padding: 6px 4px; text-align: center; border-bottom: 1px solid var(--line); }
+.ranking-scroll :is(th, td):nth-child(2) { text-align: left; }
+.ranking-scroll th { position: sticky; top: 0; background: var(--surface); color: var(--muted); white-space: nowrap; }
 
 #season-end { margin-top: 16px; }
 #season-ending { color: var(--lime); font-weight: 800; }
 #season-history { margin-bottom: 20px; }
-#season-winners { padding: 0 14px 12px 34px; margin: 0; }
-#season-winners li { padding: 3px 0; font-size: 13px; }
+#season-winners { list-style: none; padding: 0 12px 12px; margin: 0; }
+#season-winners li + li { margin-top: 7px; }
+.season-runner-up { color: var(--muted); font-size: 12px; margin: 0; padding: 0 12px 8px; }

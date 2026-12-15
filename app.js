@@ -135,9 +135,33 @@ function renderSeasonProgress() {
     ? `${season}년차 우승 · ${result.champion}${season === maxSeasons ? " · 10년 일정 완료" : ""}`
     : "";
   seasonHistory.hidden = seasonResults.length === 0;
-  seasonWinners.replaceChildren(...seasonResults.map((entry, index) =>
-    leagueElement("li", `${index + 1}년차 · 우승 ${entry.champion} · 준우승 ${entry.runnerUp}`)
-  ));
+  while (seasonWinners.children.length > seasonResults.length) {
+    seasonWinners.lastElementChild.remove();
+  }
+  seasonResults.slice(seasonWinners.children.length).forEach(entry => {
+    const index = seasonWinners.children.length;
+    const previousRanks = index === 0 ? firstSeasonRanks : new Map(
+      seasonResults[index - 1].ranking.map((team, position) => [team, position + 1])
+    );
+    const details = document.createElement("details");
+    const summary = leagueElement("summary", `${index + 1}년차 · 우승 ${entry.champion}`);
+    const runnerUp = leagueElement("p", `준우승 · ${entry.runnerUp}`, "season-runner-up");
+    const frame = document.createElement("div");
+    frame.className = "ranking-scroll";
+    const comparison = index === 0 ? "최초 순위" : "전년 최종";
+    const table = createRankingTable(`${index + 1}년차 시즌말 랭킹`, ["최종", "학교", comparison, "변화"]);
+    const body = table.createTBody();
+    entry.ranking.forEach((team, position) => {
+      const rank = position + 1;
+      const previous = previousRanks.get(team);
+      appendRankingRow(body, team, [`${rank}위`, team, previous ? `${previous}위` : "미랭크", rankingMovement(previous, rank)]);
+    });
+    frame.append(table);
+    details.append(summary, runnerUp, frame);
+    const item = document.createElement("li");
+    item.append(details);
+    seasonWinners.append(item);
+  });
 }
 
 seasonNext.addEventListener("click", () => {

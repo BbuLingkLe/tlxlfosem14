@@ -281,37 +281,53 @@ function calculateTournamentRanking() {
       guest.difference -= difference;
     }
   }
-  return [...records.values()].sort((a, b) => b.rating - a.rating || b.difference - a.difference);
+  return [...records.values()].sort((a, b) => b.rating - a.rating || b.difference - a.difference || a.team.localeCompare(b.team, "ko"));
+}
+
+function rankingMovement(previous, current) {
+  if (previous === undefined) return "신규";
+  const change = previous - current;
+  return change > 0 ? `↑${change}` : change < 0 ? `↓${-change}` : "–";
+}
+
+function createRankingTable(label, columns) {
+  const table = document.createElement("table");
+  table.setAttribute("aria-label", label);
+  const head = table.createTHead().insertRow();
+  for (const title of columns) {
+    const cell = leagueElement("th", title);
+    cell.scope = "col";
+    head.append(cell);
+  }
+  return table;
+}
+
+function appendRankingRow(body, team, values) {
+  const row = body.insertRow();
+  if (team === coachTeam) row.className = "hanbit";
+  row.append(...values.map(value => leagueElement("td", value)));
 }
 
 function renderTournamentRanking() {
   tournamentRanking.hidden = roundsPlayed === 0;
   if (tournamentRanking.hidden) return;
   const stage = knockoutStages.length;
+  const finished = stage === stageNames.length;
   rankingUpdate.textContent = stage ? `${stageNames[stage - 1]} 후` : `조별 ${roundsPlayed}R 후`;
-  const table = document.createElement("table");
-  table.setAttribute("aria-label", "작년 전국 랭킹과 이번 대회 랭킹 비교");
-  const head = table.createTHead().insertRow();
-  for (const label of ["현재", "학교", "작년", "변화", "골득실"]) {
-    const cell = leagueElement("th", label);
-    cell.scope = "col";
-    head.append(cell);
-  }
+  const table = createRankingTable("작년 전국 랭킹과 이번 대회 랭킹 비교", ["현재", "학교", "작년", "변화", "골득실"]);
   const body = table.createTBody();
   let position = 1;
   const records = calculateTournamentRanking();
   records.forEach((record, index) => {
     const previous = records[index - 1];
-    if (!previous || record.rating !== previous.rating || record.difference !== previous.difference) position = index + 1;
-    const lastYear = ranks.get(record.team);
-    const change = lastYear - position;
-    const movement = lastYear ? (change > 0 ? `↑${change}` : change < 0 ? `↓${-change}` : "–") : "신규";
-    const difference = record.difference > 0 ? `+${record.difference}` : record.difference;
-    const row = body.insertRow();
-    if (record.team === coachTeam) row.className = "hanbit";
-    for (const value of [`${position}위`, record.team, lastYear ? `${lastYear}위` : "미랭크", movement, difference]) {
-      row.append(leagueElement("td", value));
+    if (finished || !previous || record.rating !== previous.rating || record.difference !== previous.difference) {
+      position = index + 1;
     }
+    const lastYear = ranks.get(record.team);
+    const difference = record.difference > 0 ? `+${record.difference}` : record.difference;
+    appendRankingRow(body, record.team, [
+      `${position}위`, record.team, lastYear ? `${lastYear}위` : "미랭크", rankingMovement(lastYear, position), difference
+    ]);
   });
   rankingTable.replaceChildren(table);
 }
