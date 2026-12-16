@@ -19,6 +19,12 @@ let knockoutStages = [];
 let roundOf16 = [];
 
 const hyesin = "강원 혜신외고";
+const hyesinWinChance = 0.85;
+const knockoutStrengths = new Map([
+  ["서울 중앙고", 0.14],
+  ["서울 삼성공고", 0.22],
+  ["서울 한빛고", 0.17]
+]);
 // Verified standout players in the current tournament rosters.
 const standoutPlayers = new Map([
   ["서울 중앙고", ["문재혁", "차이현", "류시온"]],
@@ -60,19 +66,30 @@ function schoolPrestige(team) {
   return 0.04 * historicalStanding + 0.04 * tournamentRecord / (4 * Math.max(1, previousSeasons.length));
 }
 
+function knockoutStrength(team) {
+  const originalRank = firstSeasonRanks.get(team) ?? Infinity;
+  const topTenBonus = Math.max(0, 11 - originalRank) * 0.005;
+  return topTenBonus + (knockoutStrengths.get(team) ?? 0);
+}
+
 function teamWinChance(home, away, stage) {
+  if (home === hyesin || away === hyesin) {
+    return home === hyesin ? hyesinWinChance : 1 - hyesinWinChance;
+  }
   if (stage === 1 && (home === coachTeam || away === coachTeam)) {
     const opponent = home === coachTeam ? away : home;
     const chance = quarterfinalChance(ranks.get(opponent) ?? Infinity);
     return home === coachTeam ? chance : 1 - chance;
   }
-  if (home === hyesin || away === hyesin) return home === hyesin ? 0.75 : 0.25;
 
   const homeStandouts = standoutPlayers.get(home)?.length ?? 0;
   const awayStandouts = standoutPlayers.get(away)?.length ?? 0;
   const playerBonus = 0.03 * (homeStandouts - awayStandouts);
   const rankBonus = 0.0025 * (previousSeasonStrength(home) - previousSeasonStrength(away));
-  return 0.5 + playerBonus + rankBonus + schoolPrestige(home) - schoolPrestige(away);
+  const prestigeBonus = schoolPrestige(home) - schoolPrestige(away);
+  const knockoutBonus = stage === undefined ? 0 : knockoutStrength(home) - knockoutStrength(away);
+  const chance = 0.5 + playerBonus + rankBonus + prestigeBonus + knockoutBonus;
+  return Math.max(0.1, Math.min(0.9, chance));
 }
 
 function scoreForWinner(homeWins, allowDraw) {
@@ -85,7 +102,7 @@ function scoreForWinner(homeWins, allowDraw) {
 
 function playMatch(match) {
   const hasHyesin = match.home === hyesin || match.away === hyesin;
-  const drawChance = hasHyesin ? 0.15 : 0.25;
+  const drawChance = hasHyesin ? 0.1 : 0.25;
   let homeWin = teamWinChance(match.home, match.away);
   if (hasHyesin) {
     if (match.away === hyesin) homeWin -= drawChance;
@@ -145,10 +162,10 @@ function planHanbitMatches(group) {
 }
 
 function quarterfinalChance(opponentRank) {
-  if (opponentRank <= 4) return 0.2;
-  if (opponentRank <= 8) return 0.4;
-  if (opponentRank <= 12) return 0.6;
-  return 0.7;
+  if (opponentRank <= 4) return 0.35;
+  if (opponentRank <= 8) return 0.55;
+  if (opponentRank <= 12) return 0.7;
+  return 0.8;
 }
 
 function knockoutMatch(home, away, stage) {
