@@ -53,14 +53,9 @@ function recordPlayerStats(match) {
       const assistant = Math.random() < 0.75
         ? pickPlayer(lineup.filter(player => player !== scorer), assistWeights)
         : null;
-      const namedScorer = scorer.isSlot ? null : scorer;
-      const namedAssistant = assistant?.isSlot ? null : assistant;
-      events.push({
-        minute: 1 + Math.floor(Math.random() * 90),
-        team: scorer.team, scorer: namedScorer, assistant: namedAssistant
-      });
-      if (namedScorer) entries.get(playerKey(namedScorer)).goals++;
-      if (namedAssistant) entries.get(playerKey(namedAssistant)).assists++;
+      events.push({ minute: 1 + Math.floor(Math.random() * 90), scorer, assistant });
+      if (!scorer.isSlot) entries.get(playerKey(scorer)).goals++;
+      if (assistant && !assistant.isSlot) entries.get(playerKey(assistant)).assists++;
     }
   });
   for (const record of performance) record.impact += 3 * record.goals + 2 * record.assists;
@@ -111,18 +106,9 @@ function matchPlayerDetails(match, label = "선수 기록") {
     leagueElement("p", `최우수 선수 · ${mvp.name} (${mvp.team})`)
   );
   if (!events.length) details.append(leagueElement("p", "득점 없음"));
-  const teamGoals = new Map();
-  for (const { minute, team, scorer, assistant } of events) {
-    if (!scorer && !assistant) {
-      teamGoals.set(team, (teamGoals.get(team) ?? 0) + 1);
-      continue;
-    }
-    const goal = scorer?.name ?? "팀 득점";
+  for (const { minute, scorer, assistant } of events) {
     const help = assistant ? ` · 도움 ${assistant.name}` : "";
-    details.append(leagueElement("p", `${minute}분 · ${goal} (${team})${help}`));
-  }
-  for (const [team, count] of teamGoals) {
-    details.append(leagueElement("p", `${team} · 개인 기록 없는 팀 득점 ${count}골`));
+    details.append(leagueElement("p", `${minute}분 · ${scorer.name} 득점 (${scorer.team})${help}`));
   }
 
   const lineup = document.createElement("details");
