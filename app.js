@@ -8,7 +8,7 @@ const maxSeasons = 10;
 const seasonResults = [];
 let season = 1;
 let seasonPots = pots;
-let leagueUsesOriginal = false;
+let leagueMode = "draw";
 const seasonLabel = document.querySelector("#season-label");
 const seasonEnd = document.querySelector("#season-end");
 const seasonEnding = document.querySelector("#season-ending");
@@ -22,8 +22,9 @@ const reset = document.querySelector("#reset");
 const status = document.querySelector("#status");
 const live = document.querySelector("#live");
 const canon = document.querySelector("#canon");
+const storyboard = document.querySelector("#storyboard");
 const draws = [];
-let showOriginal = false;
+let groupView = "draw";
 
 function shuffled(teams) {
   const result = [...teams];
@@ -37,20 +38,23 @@ function shuffled(teams) {
 function render() {
   const isComplete = draws.length === seasonPots.length;
   const started = leagueGroups.length > 0;
+  const fixedGroups = groupView !== "draw";
   seasonLabel.textContent = `${season}년차 / ${maxSeasons}년`;
   canon.hidden = season !== 1;
+  storyboard.hidden = season !== 1;
   next.innerHTML = isComplete ? "추첨 완료" : `${draws.length + 1}시드 추첨 <span aria-hidden="true">→</span>`;
-  next.disabled = isComplete || started || showOriginal;
-  all.disabled = isComplete || started || showOriginal;
-  reset.disabled = draws.length === 0 && !showOriginal && !started;
-  live.setAttribute("aria-pressed", String(!showOriginal));
-  canon.setAttribute("aria-pressed", String(showOriginal));
+  next.disabled = isComplete || started || fixedGroups;
+  all.disabled = isComplete || started || fixedGroups;
+  reset.disabled = draws.length === 0 && !fixedGroups && !started;
+  live.setAttribute("aria-pressed", String(groupView === "draw"));
+  canon.setAttribute("aria-pressed", String(groupView === "canon"));
+  storyboard.setAttribute("aria-pressed", String(groupView === "test"));
   groups.replaceChildren();
 
-  const qualified = new Set(showOriginal === leagueUsesOriginal ? roundOf16.flat() : []);
+  const qualified = new Set(groupView === leagueMode ? roundOf16.flat() : []);
   let hanbitGroup;
   for (const [groupIndex, letter] of [...letters].entries()) {
-    const teams = showOriginal ? original[groupIndex] : seasonPots.map((_, potIndex) => draws[potIndex]?.[groupIndex]);
+    const teams = fixedGroups ? original[groupIndex] : seasonPots.map((_, potIndex) => draws[potIndex]?.[groupIndex]);
     const includesHanbit = teams.includes(coachTeam);
     if (includesHanbit) hanbitGroup = letter;
     const card = document.createElement("article");
@@ -93,14 +97,14 @@ function render() {
     groups.append(card);
   }
 
-  const progress = showOriginal ? "원작 조 편성" : draws.length ? `배정 ${draws.length * 8}/32팀` : "추첨 대기 · 32팀";
+  const progress = groupView === "test" ? "test · 스토리보드" : fixedGroups ? "원작 조 편성" : draws.length ? `배정 ${draws.length * 8}/32팀` : "추첨 대기 · 32팀";
   status.textContent = hanbitGroup ? `${progress} · 한빛고 ${hanbitGroup}조` : progress;
-  renderLeague(isComplete, showOriginal);
+  renderLeague();
   renderSeasonProgress();
 }
 
 function draw(count) {
-  showOriginal = false;
+  groupView = "draw";
   for (const pot of seasonPots.slice(draws.length, draws.length + count)) {
     draws.push(shuffled(pot));
   }
@@ -116,8 +120,8 @@ function clearSeason() {
   roundOf16 = [];
   selectedKnockoutStage = 0;
   tournamentRanking.open = false;
-  showOriginal = false;
-  leagueUsesOriginal = false;
+  groupView = "draw";
+  leagueMode = "draw";
 }
 
 reset.addEventListener("click", () => {
@@ -144,7 +148,7 @@ function renderSeasonProgress() {
       seasonResults[index - 1].ranking.map((team, position) => [team, position + 1])
     );
     const details = document.createElement("details");
-    const summary = leagueElement("summary", `${index + 1}년차 · 우승 ${entry.champion}`);
+    const summary = leagueElement("summary", `${index + 1}년차${entry.mode === "test" ? " · test" : ""} · 우승 ${entry.champion}`);
     const runnerUp = leagueElement("p", `준우승 · ${entry.runnerUp}`, "season-runner-up");
     const frame = document.createElement("div");
     frame.className = "ranking-scroll";
@@ -177,11 +181,16 @@ seasonNext.addEventListener("click", () => {
 });
 
 live.addEventListener("click", () => {
-  showOriginal = false;
+  groupView = "draw";
   render();
 });
 canon.addEventListener("click", () => {
-  showOriginal = true;
+  groupView = "canon";
+  render();
+});
+
+storyboard.addEventListener("click", () => {
+  groupView = "test";
   render();
 });
 

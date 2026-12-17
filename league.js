@@ -193,7 +193,15 @@ function firstKnockoutPairs() {
   return winners.map((winner, index) => [winner.team, runnersByGroup.get(winners[(index + 1) % winners.length].group)]);
 }
 
+function storyboardMatch([home, away, homeGoals, awayGoals, decision]) {
+  return {
+    home, away, score: [homeGoals, awayGoals], decision,
+    winner: decision === "연장승" || homeGoals > awayGoals ? home : away
+  };
+}
+
 function nextKnockoutPairs(stage) {
+  if (leagueMode === "test") return storyboardRounds[stage].map(([home, away]) => [home, away]);
   if (stage === 0) return roundOf16;
   const winners = knockoutStages[stage - 1].map(match => match.winner);
   const pairs = [];
@@ -215,7 +223,8 @@ function bracketMatch(stage, index, pair, survivors) {
   const card = document.createElement("li");
   const tied = match && match.score[0] === match.score[1];
   const matchLabel = stage === 3 ? "결승" : `${side}${localIndex + 1}`;
-  card.append(leagueElement("small", tied ? `${matchLabel} · 승부차기` : matchLabel, "match-label"));
+  const decision = tied ? match.decision ?? "승부차기" : match && stage === 2 && leagueMode === "test" ? "합산" : "";
+  card.append(leagueElement("small", decision ? `${matchLabel} · ${decision}` : matchLabel, "match-label"));
   (pair ?? fallback).forEach((team, position) => {
     const row = document.createElement("div");
     row.className = "bracket-team";
@@ -226,6 +235,15 @@ function bracketMatch(stage, index, pair, survivors) {
     row.append(name, leagueElement("strong", tied && match.winner === team ? `${score} ✓` : score));
     card.append(row);
   });
+  if (match && stage === 2 && leagueMode === "test") {
+    storyboardSemifinalLegs.forEach((leg, legIndex) => {
+      const [home, away, homeGoals, awayGoals] = leg[index];
+      const score = home === match.home ? [homeGoals, awayGoals] : [awayGoals, homeGoals];
+      const row = leagueElement("small", `${legIndex + 1}차전 · ${score.join(" : ")}`, "match-label");
+      row.setAttribute("aria-label", `${legIndex + 1}차전 ${home} ${homeGoals} 대 ${awayGoals} ${away}`);
+      card.append(row);
+    });
+  }
   return card;
 }
 
@@ -249,7 +267,7 @@ function renderKnockout(leagueComplete) {
   const complete = stage === stageNames.length;
   knockoutNext.disabled = complete;
   knockoutNext.textContent = complete ? "대회 종료" : `${stageNames[stage]} 진행`;
-  const survivors = new Set(stage ? knockoutStages[stage - 1].map(match => match.winner) : roundOf16.flat());
+  const survivors = new Set(complete ? [knockoutStages.at(-1)[0].winner] : nextKnockoutPairs(stage).flat());
   knockoutStatus.textContent = complete
     ? `우승 · ${[...survivors][0]}`
     : `${stageNames[stage]} 대진 확정 · ${survivors.size}팀 생존`;
@@ -272,6 +290,15 @@ function renderKnockout(leagueComplete) {
     column.append(leagueElement("h4", heading, "bracket-title"), list);
     return column;
   }));
+  if (view === 3 && complete && leagueMode === "test") {
+    const match = storyboardMatch(storyboardThirdPlace);
+    const section = document.createElement("section");
+    section.append(
+      leagueElement("h4", "3·4위전", "bracket-title"),
+      leagueElement("p", `${match.home} ${match.score.join(" : ")} ${match.away}`, "league-rules")
+    );
+    knockoutResults.append(section);
+  }
   knockoutResults.classList.toggle("final-view", view === 3);
 }
 
@@ -279,9 +306,18 @@ function calculateTournamentRanking() {
   const records = new Map(leagueGroups.flatMap(group => group.teams.map(team => [
     team, { team, rating: 1500 + 2 * previousSeasonStrength(team) + 250 * schoolPrestige(team), difference: 0 }
   ])));
-  const matchesByRound = pairings.slice(0, roundsPlayed).map((_, index) =>
+  const groupRounds = leagueMode === "test" ? [] : pairings.slice(0, roundsPlayed).map((_, index) =>
     leagueGroups.flatMap(group => group.rounds[index])
-  ).concat(knockoutStages);
+  );
+  const matchesByRound = groupRounds.concat(knockoutStages);
+
+  if (leagueMode === "test") {
+    for (const team of storyboardQualifiers.flat()) records.get(team).rating += 12;
+    if (knockoutStages.length >= 3) {
+      matchesByRound.splice(2, 1, ...storyboardSemifinalLegs.map(leg => leg.map(storyboardMatch)));
+    }
+    if (knockoutStages.length === 4) matchesByRound.splice(-1, 0, [storyboardMatch(storyboardThirdPlace)]);
+  }
 
   for (const matches of matchesByRound) {
     for (const { home, away, score, winner } of matches) {
@@ -330,7 +366,7 @@ function renderTournamentRanking() {
   if (tournamentRanking.hidden) return;
   const stage = knockoutStages.length;
   const finished = stage === stageNames.length;
-  rankingUpdate.textContent = stage ? `${stageNames[stage - 1]} 후` : `조별 ${roundsPlayed}R 후`;
+  rankingUpdate.textContent = stage ? `${stageNames[stage - 1]} 후` : leagueMode === "test" ? "조별리그 후" : `조별 ${roundsPlayed}R 후`;
   const table = createRankingTable("작년 전국 랭킹과 이번 대회 랭킹 비교", ["현재", "학교", "작년", "변화", "골득실"]);
   const body = table.createTBody();
   let position = 1;
@@ -356,24 +392,28 @@ function leagueElement(tag, value, className = "") {
   return element;
 }
 
-function renderLeague(drawComplete, showOriginal) {
+function renderLeague() {
   const started = leagueGroups.length > 0;
-  leagueStart.hidden = (!drawComplete && !showOriginal) || started;
-  league.hidden = !started || showOriginal !== leagueUsesOriginal;
+  leagueStart.hidden = (draws.length !== seasonPots.length && groupView === "draw") || started;
+  leagueStart.textContent = groupView === "test" ? "test 결과 불러오기 →" : "조별리그 시작 →";
+  league.hidden = !started || groupView !== leagueMode;
   if (league.hidden) return;
 
   const complete = roundsPlayed === pairings.length;
   leagueRound.disabled = complete;
   leagueRound.textContent = complete ? "조별리그 종료" : `${roundsPlayed + 1}라운드 진행`;
   const hanbit = leagueGroups.find(group => group.teams.includes(coachTeam));
+  const isStoryboard = leagueMode === "test";
+  document.querySelector("#league-rules").hidden = isStoryboard;
+  document.querySelector("#storyboard-note").hidden = !isStoryboard;
   const hanbitPlace = standings(hanbit).findIndex(record => record.team === coachTeam) + 1;
-  leagueStatus.textContent = complete
+  leagueStatus.textContent = isStoryboard ? "test · 한빛고 C조 16강 진출" : complete
     ? `한빛고 ${hanbit.letter}조 ${hanbitPlace}위 · ${hanbitPlace <= 2 ? "16강 진출" : "조별리그 탈락"}`
     : `${roundsPlayed}/3라운드 완료 · 한빛고 ${hanbit.letter}조`;
 
   const group = leagueGroups[Number(leagueGroup.value)];
   const table = document.createElement("table");
-  table.append(leagueElement("caption", `${group.letter}조 순위표`));
+  table.append(leagueElement("caption", `${group.letter}조 ${isStoryboard ? "결과" : "순위표"}`));
   const head = table.createTHead().insertRow();
   for (const label of ["순위", "학교", "경기", "득점", "득실", "승점"]) {
     const cell = leagueElement("th", label);
@@ -381,9 +421,17 @@ function renderLeague(drawComplete, showOriginal) {
     head.append(cell);
   }
   const body = table.createTBody();
-  standings(group).forEach((record, index) => {
+  const recordedQualifiers = isStoryboard ? storyboardQualifiers[Number(leagueGroup.value)] : [];
+  const records = isStoryboard ? group.teams.map(team => ({ team })) : standings(group);
+  records.forEach((record, index) => {
     const row = body.insertRow();
     if (record.team === coachTeam) row.className = "hanbit";
+    if (isStoryboard) {
+      for (const value of [recordedQualifiers.includes(record.team) ? "진출" : "탈락", record.team, "–", "–", "–", "–"]) {
+        row.append(leagueElement("td", value));
+      }
+      return;
+    }
     const position = roundsPlayed ? index + 1 : "–";
     const difference = record.difference > 0 ? `+${record.difference}` : record.difference;
     for (const value of [position, record.team, record.played, record.scored, difference, record.points]) {
@@ -408,19 +456,21 @@ function renderLeague(drawComplete, showOriginal) {
     }
     schedule.append(list);
   });
-  leagueDetails.replaceChildren(table, schedule);
+  leagueDetails.replaceChildren(...(isStoryboard ? [table] : [table, schedule]));
   renderKnockout(complete);
   renderTournamentRanking();
   leagueQualified.hidden = !complete;
   if (complete) {
     const pools = document.createElement("div");
     pools.className = "qualifier-pools";
-    for (const [index, label] of ["1시드 · 조 1위", "2시드 · 조 2위"].entries()) {
+    const labels = isStoryboard ? ["원작 진출팀"] : ["1시드 · 조 1위", "2시드 · 조 2위"];
+    for (const [index, label] of labels.entries()) {
       const pool = document.createElement("section");
       const list = document.createElement("ul");
-      for (const group of leagueGroups) {
-        list.append(leagueElement("li", `${group.letter}조 · ${standings(group)[index].team}`));
-      }
+      leagueGroups.forEach((group, groupIndex) => {
+        const teams = isStoryboard ? storyboardQualifiers[groupIndex].join(", ") : standings(group)[index].team;
+        list.append(leagueElement("li", `${group.letter}조 · ${teams}`));
+      });
       pool.append(leagueElement("h4", label), list);
       pools.append(pool);
     }
@@ -429,17 +479,22 @@ function renderLeague(drawComplete, showOriginal) {
 }
 
 leagueStart.addEventListener("click", () => {
-  leagueUsesOriginal = showOriginal;
+  leagueMode = groupView;
   leagueGroups = [...letters].map((letter, index) => {
-    const teams = leagueUsesOriginal ? [...original[index]] : draws.map(pot => pot[index]);
-    const rounds = pairings.map(round => round.map(([home, away]) => ({
+    const teams = leagueMode !== "draw" ? [...original[index]] : draws.map(pot => pot[index]);
+    const rounds = leagueMode === "test" ? [] : pairings.map(round => round.map(([home, away]) => ({
       home: teams[home], away: teams[away], score: null
     })));
     const lotOrder = new Map(shuffled(teams).map((team, index) => [team, index]));
     return { letter, teams, rounds, lotOrder };
   });
   const hanbitGroup = leagueGroups.find(group => group.teams.includes(coachTeam));
-  hanbitGroup.plannedRounds = planHanbitMatches(hanbitGroup);
+  if (leagueMode === "test") {
+    roundsPlayed = pairings.length;
+    roundOf16 = nextKnockoutPairs(0);
+  } else {
+    hanbitGroup.plannedRounds = planHanbitMatches(hanbitGroup);
+  }
   leagueGroup.replaceChildren(...leagueGroups.map(({ letter, teams }, index) => {
     const option = leagueElement("option", `${letter}조${teams.includes(coachTeam) ? " · 한빛고" : ""}`);
     option.value = String(index);
@@ -465,15 +520,18 @@ leagueRound.addEventListener("click", () => {
     roundOf16 = firstKnockoutPairs();
     render();
   } else {
-    renderLeague(true, showOriginal);
+    renderLeague();
   }
 });
 
-leagueGroup.addEventListener("change", () => renderLeague(true, showOriginal));
+leagueGroup.addEventListener("change", () => renderLeague());
 
 knockoutNext.addEventListener("click", () => {
   const stage = knockoutStages.length;
-  knockoutStages.push(nextKnockoutPairs(stage).map(([home, away]) => knockoutMatch(home, away, stage)));
+  const matches = leagueMode === "test"
+    ? storyboardRounds[stage].map(storyboardMatch)
+    : nextKnockoutPairs(stage).map(([home, away]) => knockoutMatch(home, away, stage));
+  knockoutStages.push(matches);
   selectedKnockoutStage = stage;
   renderKnockout(true);
   renderTournamentRanking();
@@ -490,7 +548,9 @@ knockoutNext.addEventListener("click", () => {
     const finishPoints = [0, 0.5, 1, 2, 3];
     for (const [team, round] of finishes) finishes.set(team, finishPoints[round]);
     finishes.set(final.winner, 4);
+    if (leagueMode === "test") finishes.set(storyboardMatch(storyboardThirdPlace).winner, 2.5);
     seasonResults.push({
+      mode: leagueMode,
       champion: final.winner,
       runnerUp: final.winner === final.home ? final.away : final.home,
       ranking: calculateTournamentRanking().map(record => record.team),
