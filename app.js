@@ -27,6 +27,18 @@ const storyboard = document.querySelector("#storyboard");
 const draws = [];
 let groupView = "draw";
 
+const navigation = [...document.querySelectorAll(".section-nav a")].map(link => {
+  const target = document.querySelector(link.hash);
+  link.addEventListener("click", event => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (target.parentElement === seasonHistory) seasonHistory.open = true;
+    target.scrollIntoView({ block: "start" });
+    target.focus({ preventScroll: true });
+  });
+  return { link, target };
+});
+
 function shuffled(teams) {
   const result = [...teams];
   for (let index = result.length - 1; index > 0; index--) {
@@ -147,6 +159,9 @@ function renderSeasonProgress() {
     ? `${season}년차 우승 · ${result.champion}${season === maxSeasons ? " · 10년 일정 완료" : ""}`
     : "";
   seasonHistory.hidden = seasonResults.length === 0;
+  for (const { link, target } of navigation) {
+    link.hidden = Boolean(target.closest("[hidden]"));
+  }
   while (seasonWinners.children.length > seasonResults.length) {
     seasonWinners.lastElementChild.remove();
   }

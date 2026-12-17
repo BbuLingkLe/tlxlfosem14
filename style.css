@@ -1,5 +1,6 @@
 :root {
   color-scheme: dark;
+  scroll-padding-top: 62px;
   --page: #101814;
   --surface: #17211b;
   --line: #344338;
@@ -17,7 +18,11 @@ header { border-bottom: 1px solid var(--line); }
 .brand { gap: 11px; font-weight: 900; letter-spacing: .12em; }
 .mark { color: var(--page); background: var(--lime); display: grid; place-items: center; width: 31px; height: 31px; border-radius: 7px; }
 .edition, .section-head > span { color: var(--muted); font-size: 13px; }
-.hero { margin: 30px 0 32px; padding: 35px 38px 23px; position: relative; isolation: isolate; overflow: hidden; border: 1px solid #405542; border-radius: 18px; background: linear-gradient(105deg, #1b2b21 14%, #243a28 100%); }
+.section-nav { position: sticky; top: 0; z-index: 5; display: flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: var(--page); }
+.section-nav a { flex: 0 1 auto; padding: 13px 10px; border-radius: 6px; color: var(--text); font-size: 13px; font-weight: 750; text-align: center; text-decoration: none; white-space: nowrap; }
+.section-nav a:hover { color: var(--lime); background: var(--surface); }
+.section-nav a:focus-visible { outline: 2px solid var(--lime); outline-offset: -2px; }
+.hero { margin: 16px 0 32px; padding: 35px 38px 23px; position: relative; isolation: isolate; overflow: hidden; border: 1px solid #405542; border-radius: 18px; background: linear-gradient(105deg, #1b2b21 14%, #243a28 100%); }
 .pitch { pointer-events: none; position: absolute; z-index: -1; top: -55px; right: -43px; width: 55%; height: 390px; transform: rotate(-14deg); border: 1px solid #adc19a35; background: repeating-linear-gradient(90deg, #acc4970b 0 11%, transparent 11% 22%); }
 .pitch::before, .pitch::after, .pitch i { content: ""; position: absolute; border: 1px solid #cce7b744; }
 .pitch::before { inset: 0 50% 0 auto; }
@@ -67,6 +72,7 @@ summary span { float: right; color: var(--muted); font-weight: 500; }
 @media (max-width: 1100px) { .groups { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 740px) {
   .wrap { width: calc(100% - 28px); }
+  .section-nav a { flex: 1 1 auto; padding-inline: 3px; font-size: 12px; }
   .layout { grid-template-columns: 1fr; }
   .hero { padding: 25px 17px 17px; margin: 17px 0 20px; }
   .pitch { opacity: .48; }

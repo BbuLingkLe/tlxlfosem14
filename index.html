@@ -5,17 +5,24 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101814">
 <title>더 클라시커 | 전국대회 조 추첨</title>
-<link rel="stylesheet" href="style.css?v=5284066ce3">
+<link rel="stylesheet" href="style.css?v=f3d6a10ae3">
 <script src="teams.js?v=0d81b5b" defer></script>
 <script src="rosters.js?v=104df672b4" defer></script>
 <script src="players.js?v=f081654e08" defer></script>
 <script src="league.js?v=8e7916c4b5" defer></script>
-<script src="app.js?v=af17a29a53" defer></script>
+<script src="app.js?v=c639f2ea6f" defer></script>
 </head>
 <body>
 <header><div class="wrap masthead"><div class="brand"><span class="mark" aria-hidden="true">✦</span> THE CLASICO</div><span class="edition">전국 고교 축구대회</span></div></header>
 <main class="wrap">
-  <section class="hero" aria-labelledby="title">
+  <nav class="section-nav" aria-label="대회 화면 바로가기">
+    <a href="#draw-section">추첨</a>
+    <a href="#group-title">조 편성</a>
+    <a href="#league-title" hidden>조별리그</a>
+    <a href="#knockout-title" hidden>토너먼트</a>
+    <a href="#season-history-title" hidden>시즌 기록</a>
+  </nav>
+  <section id="draw-section" class="hero" aria-labelledby="title" tabindex="-1">
     <div class="pitch" aria-hidden="true"><i></i></div>
     <p class="eyebrow">THE CLASICO &nbsp; / &nbsp; <span id="season-label">1년차 / 10년</span></p>
     <h1 id="title">전국대회 <em>조 추첨</em></h1>
@@ -48,7 +55,7 @@
     <section id="knockout" aria-labelledby="knockout-title" hidden>
       <div class="league-header">
         <div>
-          <h3 id="knockout-title">토너먼트</h3>
+          <h3 id="knockout-title" tabindex="-1">토너먼트</h3>
           <p id="knockout-status" role="status"></p>
         </div>
         <button id="knockout-next" class="primary">16강 진행</button>
@@ -68,12 +75,12 @@
     </details>
   </section>
   <details id="season-history" hidden>
-    <summary>시즌 기록</summary>
+    <summary id="season-history-title">시즌 기록</summary>
     <ol id="season-winners"></ol>
   </details>
   <div class="layout">
     <section aria-labelledby="group-title">
-      <div class="section-head"><h2 id="group-title">조 편성</h2><div class="view" aria-label="조 편성 보기"><button id="live" aria-pressed="true">내 추첨</button><button id="canon" aria-pressed="false">원작 편성</button><button id="storyboard" aria-pressed="false">test</button></div></div>
+      <div class="section-head"><h2 id="group-title" tabindex="-1">조 편성</h2><div class="view" aria-label="조 편성 보기"><button id="live" aria-pressed="true">내 추첨</button><button id="canon" aria-pressed="false">원작 편성</button><button id="storyboard" aria-pressed="false">test</button></div></div>
       <div id="groups" class="groups"></div>
     </section>
     <aside aria-labelledby="pot-title">
