@@ -13,7 +13,9 @@ function selectLineup(team) {
     }));
     const ordered = shuffled(players).sort((a, b) => Number(Boolean(b.star)) - Number(Boolean(a.star)));
     for (let index = names.length; index < count; index++) {
-      ordered.push({ team, name: `가상 ${position}${index + 1}`, position, star: false });
+      ordered.push({
+        team, name: `${positionNames[position]} ${index + 1}`, position, star: false, isSlot: true
+      });
     }
     return ordered.slice(0, count);
   });
@@ -51,9 +53,14 @@ function recordPlayerStats(match) {
       const assistant = Math.random() < 0.75
         ? pickPlayer(lineup.filter(player => player !== scorer), assistWeights)
         : null;
-      events.push({ minute: 1 + Math.floor(Math.random() * 90), scorer, assistant });
-      entries.get(playerKey(scorer)).goals++;
-      if (assistant) entries.get(playerKey(assistant)).assists++;
+      const namedScorer = scorer.isSlot ? null : scorer;
+      const namedAssistant = assistant?.isSlot ? null : assistant;
+      events.push({
+        minute: 1 + Math.floor(Math.random() * 90),
+        team: scorer.team, scorer: namedScorer, assistant: namedAssistant
+      });
+      if (namedScorer) entries.get(playerKey(namedScorer)).goals++;
+      if (namedAssistant) entries.get(playerKey(namedAssistant)).assists++;
     }
   });
   for (const record of performance) record.impact += 3 * record.goals + 2 * record.assists;
@@ -104,10 +111,37 @@ function matchPlayerDetails(match, label = "선수 기록") {
     leagueElement("p", `최우수 선수 · ${mvp.name} (${mvp.team})`)
   );
   if (!events.length) details.append(leagueElement("p", "득점 없음"));
-  for (const { minute, scorer, assistant } of events) {
+  const teamGoals = new Map();
+  for (const { minute, team, scorer, assistant } of events) {
+    if (!scorer && !assistant) {
+      teamGoals.set(team, (teamGoals.get(team) ?? 0) + 1);
+      continue;
+    }
+    const goal = scorer?.name ?? "팀 득점";
     const help = assistant ? ` · 도움 ${assistant.name}` : "";
-    details.append(leagueElement("p", `${minute}분 · ${scorer.name} (${scorer.team})${help}`));
+    details.append(leagueElement("p", `${minute}분 · ${goal} (${team})${help}`));
   }
+  for (const [team, count] of teamGoals) {
+    details.append(leagueElement("p", `${team} · 개인 기록 없는 팀 득점 ${count}골`));
+  }
+
+  const lineup = document.createElement("details");
+  lineup.className = "match-lineup";
+  lineup.append(leagueElement("summary", "선발 명단 · 4-3-3"));
+  const lineupTeams = document.createElement("div");
+  lineupTeams.className = "lineup-teams";
+  for (const team of [match.home, match.away]) {
+    const column = document.createElement("div");
+    column.append(leagueElement("strong", team));
+    const players = match.playerStats.performance.filter(player => player.team === team);
+    for (const position of Object.keys(formation)) {
+      const names = players.filter(player => player.position === position).map(player => player.name).join(", ");
+      column.append(leagueElement("p", `${positionNames[position]} · ${names}`));
+    }
+    lineupTeams.append(column);
+  }
+  lineup.append(lineupTeams);
+  details.append(lineup);
   return details;
 }
 

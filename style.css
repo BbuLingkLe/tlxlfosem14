@@ -140,3 +140,9 @@ summary span { float: right; color: var(--muted); font-weight: 500; }
 .best-xi ul { display: flex; flex-wrap: wrap; gap: 5px; }
 .best-xi li { flex: 1 1 90px; padding: 4px; background: var(--surface); border-radius: 5px; font-size: 12px; }
 .best-xi small { display: block; color: var(--muted); }
+
+.match-lineup { margin: 3px 6px 6px; }
+.lineup-teams { display: grid; gap: 8px; padding: 0 8px 8px; }
+.lineup-teams strong { font-size: 11px; }
+.lineup-teams p { padding: 2px 0; }
+.lineup-teams p:last-child { padding-bottom: 0; }
