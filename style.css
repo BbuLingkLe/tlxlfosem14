@@ -127,3 +127,16 @@ summary span { float: right; color: var(--muted); font-weight: 500; }
 #season-winners { list-style: none; padding: 0 12px 12px; margin: 0; }
 #season-winners li + li { margin-top: 7px; }
 .season-runner-up { color: var(--muted); font-size: 12px; margin: 0; padding: 0 12px 8px; }
+
+.match-player-details { grid-column: 1 / -1; margin-top: 4px; text-align: left; }
+.match-player-details summary { padding: 5px 8px; color: var(--muted); font-size: 11px; }
+.match-player-details p { margin: 0; padding: 3px 8px; font-size: 11px; overflow-wrap: anywhere; }
+.match-player-details p:last-child { padding-bottom: 8px; }
+.player-awards { padding: 12px; border: 1px solid var(--line); border-radius: 10px; margin: 10px 0; }
+.player-awards h3, .best-xi h4 { margin: 0 0 9px; }
+.player-awards p { margin: 5px 0; font-size: 13px; }
+.best-xi { margin-top: 13px; padding: 10px; border-radius: 8px; background: #243a28; }
+.best-xi h5 { margin: 8px 0 3px; color: var(--muted); }
+.best-xi ul { display: flex; flex-wrap: wrap; gap: 5px; }
+.best-xi li { flex: 1 1 90px; padding: 4px; background: var(--surface); border-radius: 5px; font-size: 12px; }
+.best-xi small { display: block; color: var(--muted); }

@@ -5,10 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101814">
 <title>더 클라시커 | 전국대회 조 추첨</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=9b5fc7e74e">
 <script src="teams.js?v=0d81b5b" defer></script>
-<script src="league.js?v=99f64cf433" defer></script>
-<script src="app.js?v=0d81b5b" defer></script>
+<script src="rosters.js?v=104df672b4" defer></script>
+<script src="players.js?v=0f1999a869" defer></script>
+<script src="league.js?v=8e7916c4b5" defer></script>
+<script src="app.js?v=af17a29a53" defer></script>
 </head>
 <body>
 <header><div class="wrap masthead"><div class="brand"><span class="mark" aria-hidden="true">✦</span> THE CLASICO</div><span class="edition">전국 고교 축구대회</span></div></header>
@@ -40,6 +42,7 @@
     </div>
     <p id="league-rules" class="league-rules">승리 3점 · 무승부 1점 · 동률이면 골득실, 다득점, 추첨 순</p>
     <p id="storyboard-note" class="league-rules" hidden>조별 경기 스코어는 무작위로 생성하고, 16강 진출팀은 문서의 기록을 따릅니다. 결승과 3·4위전 대진은 4강 합산 결과와 차이가 있어 문서에 적힌 대진과 스코어를 그대로 보여줘요.</p>
+    <p class="league-rules">선수 기록은 경기 결과를 바탕으로 생성해요. 명단 자료가 없는 자리는 가상 선수로 채웁니다.</p>
     <div id="league-details" class="league-details"></div>
     <div id="league-qualified" hidden></div>
     <section id="knockout" aria-labelledby="knockout-title" hidden>
@@ -55,6 +58,7 @@
     </section>
     <div id="season-end" hidden>
       <p id="season-ending" role="status"></p>
+      <div id="season-awards"></div>
       <button id="season-next" class="primary">다음 시즌 시작 →</button>
     </div>
     <details id="tournament-ranking" hidden>

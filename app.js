@@ -11,6 +11,7 @@ let seasonPots = pots;
 let leagueMode = "draw";
 const seasonLabel = document.querySelector("#season-label");
 const seasonEnd = document.querySelector("#season-end");
+const seasonAwards = document.querySelector("#season-awards");
 const seasonEnding = document.querySelector("#season-ending");
 const seasonNext = document.querySelector("#season-next");
 const seasonHistory = document.querySelector("#season-history");
@@ -133,6 +134,13 @@ reset.addEventListener("click", () => {
 function renderSeasonProgress() {
   const result = seasonResults[season - 1];
   seasonEnd.hidden = !result || league.hidden;
+  if (result && seasonAwards.dataset.season !== String(season)) {
+    seasonAwards.replaceChildren(renderAwards(result.awards));
+    seasonAwards.dataset.season = String(season);
+  } else if (!result) {
+    seasonAwards.replaceChildren();
+    delete seasonAwards.dataset.season;
+  }
   seasonNext.hidden = season === maxSeasons;
   seasonNext.textContent = `${season + 1}년차 시작 →`;
   seasonEnding.textContent = result
@@ -161,7 +169,9 @@ function renderSeasonProgress() {
       appendRankingRow(body, team, [`${rank}위`, team, previous ? `${previous}위` : "미랭크", rankingMovement(previous, rank)]);
     });
     frame.append(table);
-    details.append(summary, runnerUp, frame);
+    const awards = document.createElement("details");
+    awards.append(leagueElement("summary", "개인상과 베스트 11"), renderAwards(entry.awards));
+    details.append(summary, runnerUp, frame, awards);
     const item = document.createElement("li");
     item.append(details);
     seasonWinners.append(item);

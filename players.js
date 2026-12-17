@@ -1,0 +1,145 @@
+const formation = { GK: 1, DF: 4, MF: 3, FW: 3 };
+const positionNames = { GK: "골키퍼", DF: "수비수", MF: "미드필더", FW: "공격수" };
+const scoringWeights = { GK: 0, DF: 1, MF: 3, FW: 7 };
+const assistWeights = { GK: 0, DF: 2, MF: 7, FW: 4 };
+const hyesinStandouts = new Set(["조현우", "조유찬", "윤도영", "이승준", "눈보라", "유담혜", "문보민", "이강지", "성유빈", "송해인", "송해강"]);
+
+function selectLineup(team) {
+  const roster = recordedRosters[team] ?? {};
+  return Object.entries(formation).flatMap(([position, count]) => {
+    const names = roster[position] ?? [];
+    const players = names.map(name => ({
+      team, name, position, star: standoutPlayers.get(team)?.includes(name) || (team === hyesin && hyesinStandouts.has(name))
+    }));
+    const ordered = shuffled(players).sort((a, b) => Number(Boolean(b.star)) - Number(Boolean(a.star)));
+    for (let index = names.length; index < count; index++) {
+      ordered.push({ team, name: `가상 ${position}${index + 1}`, position, star: false });
+    }
+    return ordered.slice(0, count);
+  });
+}
+
+function pickPlayer(players, weights) {
+  const chances = players.map(player => weights[player.position] * (player.star ? 1.8 : 1));
+  let roll = Math.random() * chances.reduce((total, chance) => total + chance, 0);
+  for (const [index, chance] of chances.entries()) {
+    roll -= chance;
+    if (roll < 0) return players[index];
+  }
+  return players.at(-1);
+}
+
+function recordPlayerStats(match) {
+  if (match.playerStats) return;
+  const lineups = [selectLineup(match.home), selectLineup(match.away)];
+  const events = [];
+  const performance = lineups.flat().map(player => ({
+    ...player, goals: 0, assists: 0, cleanSheets: 0, impact: Math.random() * 1.5
+  }));
+  const entries = new Map(performance.map(record => [playerKey(record), record]));
+  lineups.forEach((lineup, side) => {
+    const conceded = match.score[1 - side];
+    for (const player of lineup) {
+      const record = entries.get(playerKey(player));
+      if (player.position === "GK" || player.position === "DF") {
+        record.cleanSheets = Number(conceded === 0);
+        record.impact += 1.5 * record.cleanSheets;
+      }
+    }
+    for (let index = 0; index < match.score[side]; index++) {
+      const scorer = pickPlayer(lineup, scoringWeights);
+      const assistant = Math.random() < 0.75
+        ? pickPlayer(lineup.filter(player => player !== scorer), assistWeights)
+        : null;
+      events.push({ minute: 1 + Math.floor(Math.random() * 90), scorer, assistant });
+      entries.get(playerKey(scorer)).goals++;
+      if (assistant) entries.get(playerKey(assistant)).assists++;
+    }
+  });
+  for (const record of performance) record.impact += 3 * record.goals + 2 * record.assists;
+  const mvp = [...performance].sort((a, b) => b.impact - a.impact)[0];
+  match.playerStats = { events: events.sort((a, b) => a.minute - b.minute), performance, mvp };
+}
+
+function playerKey(player) {
+  return `${player.team}|${player.name}`;
+}
+
+function tournamentAwards(matches) {
+  const players = new Map();
+  for (const { playerStats } of matches) {
+    for (const matchRecord of playerStats.performance) {
+      const key = playerKey(matchRecord);
+      const { team, name, position, goals, assists, cleanSheets } = matchRecord;
+      const record = players.get(key) ?? { team, name, position, goals: 0, assists: 0, cleanSheets: 0, mvpCount: 0 };
+      record.goals += goals;
+      record.assists += assists;
+      record.cleanSheets += cleanSheets;
+      record.mvpCount += Number(key === playerKey(playerStats.mvp));
+      players.set(key, record);
+    }
+  }
+  const entries = [...players.values()];
+  const impact = player => 3 * player.goals + 2 * player.assists + 1.5 * player.cleanSheets + 3 * player.mvpCount;
+  const ordered = entries.sort((a, b) => impact(b) - impact(a) || b.mvpCount - a.mvpCount);
+  const leaders = field => {
+    const max = Math.max(0, ...entries.map(player => player[field]));
+    return max ? entries.filter(player => player[field] === max) : [];
+  };
+  return {
+    mvp: ordered[0],
+    scorers: leaders("goals"),
+    assistants: leaders("assists"),
+    bestXI: Object.entries(formation).flatMap(([position, count]) =>
+      ordered.filter(player => player.position === position).slice(0, count))
+  };
+}
+
+function matchPlayerDetails(match, label = "선수 기록") {
+  const details = document.createElement("details");
+  details.className = "match-player-details";
+  const { events, mvp } = match.playerStats;
+  details.append(
+    leagueElement("summary", label),
+    leagueElement("p", `최우수 선수 · ${mvp.name} (${mvp.team})`)
+  );
+  if (!events.length) details.append(leagueElement("p", "득점 없음"));
+  for (const { minute, scorer, assistant } of events) {
+    const help = assistant ? ` · 도움 ${assistant.name}` : "";
+    details.append(leagueElement("p", `${minute}분 · ${scorer.name} (${scorer.team})${help}`));
+  }
+  return details;
+}
+
+function renderAwards(awards) {
+  const section = document.createElement("section");
+  section.className = "player-awards";
+  section.append(leagueElement("h3", "대회 개인상"));
+  const name = player => `${player.name} (${player.team})`;
+  section.append(leagueElement("p", `대회 MVP · ${name(awards.mvp)}`));
+  for (const [label, winners, field, unit] of [
+    ["득점왕", awards.scorers, "goals", "골"], ["도움왕", awards.assistants, "assists", "도움"]
+  ]) {
+    const winnersText = winners.map(player => name(player)).join(", ");
+    section.append(leagueElement("p", winners.length
+      ? `${label} · ${winnersText} (${winners[0][field]}${unit})`
+      : `${label} · 해당 기록 없음`));
+  }
+  const lineup = document.createElement("div");
+  lineup.className = "best-xi";
+  lineup.append(leagueElement("h4", "베스트 11 · 4-3-3"));
+  for (const position of ["FW", "MF", "DF", "GK"]) {
+    const row = document.createElement("div");
+    row.append(leagueElement("h5", positionNames[position]));
+    const list = document.createElement("ul");
+    for (const player of awards.bestXI.filter(player => player.position === position)) {
+      const item = document.createElement("li");
+      item.append(leagueElement("strong", player.name), leagueElement("small", player.team));
+      list.append(item);
+    }
+    row.append(list);
+    lineup.append(row);
+  }
+  section.append(lineup);
+  return section;
+}
