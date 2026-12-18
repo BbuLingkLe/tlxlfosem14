@@ -5,28 +5,28 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101814">
 <title>더 클라시커 | 전국대회 조 추첨</title>
-<link rel="stylesheet" href="style.css?v=0adc41a205">
+<link rel="stylesheet" href="style.css?v=c08dafe62d">
 <script src="teams.js?v=0d81b5b" defer></script>
 <script src="rosters.js?v=104df672b4" defer></script>
-<script src="players.js?v=73f1cdf7ac" defer></script>
-<script src="league.js?v=7f319851b8" defer></script>
-<script src="app.js?v=c639f2ea6f" defer></script>
+<script src="players.js?v=1a8ad62163" defer></script>
+<script src="league.js?v=4e125f87a8" defer></script>
+<script src="app.js?v=83b24aae4d" defer></script>
 </head>
 <body>
 <header><div class="wrap masthead"><div class="brand"><span class="mark" aria-hidden="true">✦</span> THE CLASICO</div><span class="edition">전국 고교 축구대회</span></div></header>
 <main class="wrap">
-  <nav class="section-nav" aria-label="대회 화면 바로가기">
-    <a href="#draw-section">추첨</a>
-    <a href="#group-title">조 편성</a>
-    <a href="#league-title" hidden>조별리그</a>
-    <a href="#knockout-title" hidden>토너먼트</a>
-    <a href="#player-ranking-title" hidden>개인 순위</a>
-    <a href="#season-history-title" hidden>시즌 기록</a>
+  <nav class="section-nav" aria-label="대회 화면">
+    <button type="button" data-open-screen="draw" aria-controls="draw-section" aria-pressed="true">추첨</button>
+    <button type="button" data-open-screen="groups" aria-controls="groups-screen" aria-pressed="false">조 편성</button>
+    <button type="button" data-open-screen="league" aria-controls="league" aria-pressed="false" disabled>조별리그</button>
+    <button type="button" data-open-screen="knockout" aria-controls="knockout" aria-pressed="false" disabled>토너먼트</button>
+    <button type="button" data-open-screen="rankings" aria-controls="rankings-screen" aria-pressed="false" disabled>순위</button>
+    <button type="button" data-open-screen="history" aria-controls="season-history" aria-pressed="false" disabled>시즌 기록</button>
   </nav>
-  <section id="draw-section" class="hero" aria-labelledby="title" tabindex="-1">
+  <section id="draw-section" class="hero screen" aria-labelledby="title" data-screen="draw">
     <div class="pitch" aria-hidden="true"><i></i></div>
     <p class="eyebrow">THE CLASICO &nbsp; / &nbsp; <span id="season-label">1년차 / 10년</span></p>
-    <h1 id="title">전국대회 <em>조 추첨</em></h1>
+    <h1 id="title" tabindex="-1">전국대회 <em>조 추첨</em></h1>
     <p class="intro">작년 전국 랭킹을 기준으로 시드를 나눠 A조부터 H조까지 배정합니다.</p>
     <div class="actions">
       <button id="next" class="primary">1시드 추첨 <span aria-hidden="true">→</span></button>
@@ -36,13 +36,14 @@
     </div>
     <p id="status" role="status">추첨 대기 · 32팀</p>
   </section>
-  <section id="league" aria-labelledby="league-title" hidden>
+  <section id="league" class="screen" aria-labelledby="league-title" data-screen="league" hidden>
     <div class="league-header">
       <div>
         <h2 id="league-title" tabindex="-1">조별리그</h2>
         <p id="league-status" role="status"></p>
       </div>
       <button id="league-round" class="primary">1라운드 진행</button>
+      <button id="open-knockout" class="primary" hidden>토너먼트 보기 →</button>
     </div>
     <div class="league-controls">
       <label for="league-group">확인할 조</label>
@@ -51,49 +52,77 @@
     <p id="league-rules" class="league-rules">승리 3점 · 무승부 1점 · 동률이면 골득실, 다득점, 추첨 순</p>
     <p id="storyboard-note" class="league-rules" hidden>조별 경기 스코어는 무작위로 생성하고, 16강 진출팀은 문서의 기록을 따릅니다. 결승과 3·4위전 대진은 4강 합산 결과와 차이가 있어 문서에 적힌 대진과 스코어를 그대로 보여줘요.</p>
     <p class="league-rules">경기 기록에서 이름이 없는 선수는 포지션과 번호로 표시해요. 득점왕·도움왕은 명단에 이름이 있는 선수의 기록으로 정합니다.</p>
+    <div id="league-rounds" class="touch-options" role="group" aria-label="조별리그 라운드"></div>
     <div id="league-details" class="league-details"></div>
-    <div id="league-qualified" hidden></div>
-    <section id="knockout" aria-labelledby="knockout-title" hidden>
-      <div class="league-header">
-        <div>
-          <h3 id="knockout-title" tabindex="-1">토너먼트</h3>
-          <p id="knockout-status" role="status"></p>
-        </div>
-        <button id="knockout-next" class="primary">16강 진행</button>
+    <details id="league-qualified" hidden>
+      <summary>16강 진출팀</summary>
+      <div id="league-qualified-pools"></div>
+    </details>
+  </section>
+  <section id="knockout" class="screen" aria-labelledby="knockout-title" data-screen="knockout" hidden>
+    <div class="league-header">
+      <div>
+        <h2 id="knockout-title" tabindex="-1">토너먼트</h2>
+        <p id="knockout-status" role="status"></p>
       </div>
-      <div id="knockout-rounds" role="group" aria-label="토너먼트 라운드"></div>
-      <div id="knockout-results"></div>
-    </section>
+      <button id="knockout-next" class="primary">16강 진행</button>
+    </div>
+    <div id="knockout-rounds" role="group" aria-label="토너먼트 라운드"></div>
+    <div id="knockout-results"></div>
+    <div id="season-end" hidden>
+      <p id="season-ending" role="status"></p>
+      <button id="season-next" class="primary">다음 시즌 시작 →</button>
+      <details>
+        <summary>시즌 개인상과 베스트 11</summary>
+        <div id="season-awards"></div>
+      </details>
+    </div>
+  </section>
+  <section id="rankings-screen" class="screen" aria-labelledby="rankings-title" data-screen="rankings" hidden>
+    <h2 id="rankings-title" tabindex="-1">대회 순위</h2>
+    <div class="touch-options" id="ranking-options" role="group" aria-label="순위 종류">
+      <button type="button" data-ranking-view="players" aria-pressed="true">개인 순위</button>
+      <button type="button" data-ranking-view="teams" aria-pressed="false">팀 랭킹</button>
+    </div>
     <section id="player-rankings" aria-labelledby="player-ranking-title">
       <div class="league-header">
-        <h3 id="player-ranking-title" tabindex="-1">개인 순위</h3>
+        <h3 id="player-ranking-title">개인 순위</h3>
         <p id="player-ranking-update" class="league-rules" role="status"></p>
       </div>
       <div id="player-ranking-tables"></div>
     </section>
-    <div id="season-end" hidden>
-      <p id="season-ending" role="status"></p>
-      <div id="season-awards"></div>
-      <button id="season-next" class="primary">다음 시즌 시작 →</button>
-    </div>
-    <details id="tournament-ranking" hidden>
-      <summary>대회 랭킹 변화 <span id="ranking-update"></span></summary>
-      <p class="league-rules">전년도 순위와 학교 위상(원작 랭킹·최근 4시즌 토너먼트 성적)을 시작 점수에 반영하고, 경기 결과와 골득실에 따라 갱신해요.</p>
-      <div id="ranking-table" class="ranking-scroll"></div>
-    </details>
+    <section id="tournament-ranking" aria-labelledby="team-ranking-title" hidden>
+      <div class="league-header">
+        <h3 id="team-ranking-title">팀 랭킹</h3>
+        <p id="ranking-update" class="league-rules" role="status"></p>
+      </div>
+      <div id="ranking-table"></div>
+    </section>
   </section>
-  <details id="season-history" hidden>
-    <summary id="season-history-title">시즌 기록</summary>
+  <section id="season-history" class="screen" aria-labelledby="season-history-title" data-screen="history" hidden>
+    <h2 id="season-history-title" tabindex="-1">시즌 기록</h2>
+    <div id="season-years" class="touch-options" role="group" aria-label="시즌 선택"></div>
     <ol id="season-winners"></ol>
-  </details>
-  <div class="layout">
+  </section>
+  <div id="groups-screen" class="layout screen" aria-labelledby="group-title" data-screen="groups" hidden>
     <section aria-labelledby="group-title">
-      <div class="section-head"><h2 id="group-title" tabindex="-1">조 편성</h2><div class="view" aria-label="조 편성 보기"><button id="live" aria-pressed="true">내 추첨</button><button id="canon" aria-pressed="false">원작 편성</button><button id="storyboard" aria-pressed="false">test</button></div></div>
+      <div class="section-head">
+        <h2 id="group-title" tabindex="-1">조 편성</h2>
+        <div class="view" role="group" aria-label="조 편성 보기">
+          <button id="live" aria-pressed="true">내 추첨</button>
+          <button id="canon" aria-pressed="false">원작 편성</button>
+          <button id="storyboard" aria-pressed="false">test</button>
+        </div>
+      </div>
+      <div id="group-options" class="touch-options group-options" role="group" aria-label="조 선택"></div>
       <div id="groups" class="groups"></div>
+      <button id="group-action" class="primary"></button>
     </section>
     <aside aria-labelledby="pot-title">
-      <div class="section-head"><h2 id="pot-title">시드 명단</h2><span>32팀</span></div>
-      <div id="pots"></div>
+      <details id="seed-roster">
+        <summary id="pot-title">시드 명단 <span>32팀</span></summary>
+        <div id="pots"></div>
+      </details>
     </aside>
   </div>
 </main>

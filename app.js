@@ -14,7 +14,6 @@ const seasonEnd = document.querySelector("#season-end");
 const seasonAwards = document.querySelector("#season-awards");
 const seasonEnding = document.querySelector("#season-ending");
 const seasonNext = document.querySelector("#season-next");
-const seasonHistory = document.querySelector("#season-history");
 const seasonWinners = document.querySelector("#season-winners");
 const groups = document.querySelector("#groups");
 const next = document.querySelector("#next");
@@ -27,17 +26,120 @@ const storyboard = document.querySelector("#storyboard");
 const draws = [];
 let groupView = "draw";
 
-const navigation = [...document.querySelectorAll(".section-nav a")].map(link => {
-  const target = document.querySelector(link.hash);
-  link.addEventListener("click", event => {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    if (target.parentElement === seasonHistory) seasonHistory.open = true;
-    target.scrollIntoView({ block: "start" });
-    target.focus({ preventScroll: true });
+let activeScreen = "draw";
+let selectedDrawGroup = 0;
+let selectedHistoryYear = 0;
+let selectedRankingView = "players";
+const groupAction = document.querySelector("#group-action");
+const seasonYears = document.querySelector("#season-years");
+const screens = [...document.querySelectorAll("[data-screen]")];
+const navigation = [...document.querySelectorAll("[data-open-screen]")];
+const rankingOptions = [...document.querySelectorAll("[data-ranking-view]")];
+
+function renderScreens() {
+  const started = leagueGroups.length > 0;
+  const available = {
+    draw: true,
+    groups: true,
+    league: started,
+    knockout: started && roundsPlayed === pairings.length,
+    rankings: started,
+    history: seasonResults.length > 0
+  };
+  if (!available[activeScreen]) activeScreen = "draw";
+  for (const screen of screens) screen.hidden = screen.dataset.screen !== activeScreen;
+  for (const button of navigation) {
+    const screen = button.dataset.openScreen;
+    button.disabled = !available[screen];
+    button.setAttribute("aria-pressed", String(screen === activeScreen));
+  }
+}
+
+function showScreen(name) {
+  activeScreen = name;
+  renderScreens();
+  const screen = screens.find(screen => screen.dataset.screen === activeScreen);
+  window.scrollTo(0, 0);
+  document.getElementById(screen.getAttribute("aria-labelledby") ?? "group-title").focus({ preventScroll: true });
+}
+
+for (const button of navigation) {
+  button.addEventListener("click", () => showScreen(button.dataset.openScreen));
+}
+for (const button of rankingOptions) {
+  button.addEventListener("click", () => {
+    selectedRankingView = button.dataset.rankingView;
+    renderRankingView();
   });
-  return { link, target };
+}
+
+function renderRankingView() {
+  for (const button of rankingOptions) {
+    button.setAttribute("aria-pressed", String(button.dataset.rankingView === selectedRankingView));
+  }
+  document.querySelector("#player-rankings").hidden = selectedRankingView !== "players";
+  tournamentRanking.hidden = selectedRankingView !== "teams";
+}
+
+const groupOptions = document.querySelector("#group-options");
+const drawGroupButtons = [...letters].map((letter, index) => {
+  const button = leagueElement("button", letter);
+  button.type = "button";
+  button.setAttribute("aria-controls", "groups");
+  button.addEventListener("click", () => {
+    selectedDrawGroup = index;
+    renderDrawGroup();
+  });
+  groupOptions.append(button);
+  return button;
 });
+
+function renderDrawGroup() {
+  drawGroupButtons.forEach((button, index) => {
+    button.setAttribute("aria-pressed", String(index === selectedDrawGroup));
+    groups.children[index].hidden = index !== selectedDrawGroup;
+  });
+}
+
+groupAction.addEventListener("click", () => {
+  if (leagueGroups.length) {
+    showScreen("league");
+  } else if (!leagueStart.hidden) {
+    leagueStart.click();
+  } else {
+    showScreen("draw");
+  }
+});
+
+document.querySelector("#open-knockout").addEventListener("click", () => showScreen("knockout"));
+
+function renderPagedTable(container, table) {
+  const rows = [...table.tBodies[0].rows];
+  const pageSize = 8;
+  const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
+  let page = 0;
+  if (pageCount < 2) {
+    container.replaceChildren(table);
+    return;
+  }
+  const controls = document.createElement("div");
+  controls.className = "table-pager";
+  const previous = leagueElement("button", "이전");
+  const next = leagueElement("button", "다음");
+  const label = leagueElement("span", "");
+  label.setAttribute("aria-live", "polite");
+  function update() {
+    rows.forEach((row, index) => { row.hidden = Math.floor(index / pageSize) !== page; });
+    previous.disabled = page === 0;
+    next.disabled = page === pageCount - 1;
+    label.textContent = `${page + 1} / ${pageCount}`;
+  }
+  previous.addEventListener("click", () => { page--; update(); });
+  next.addEventListener("click", () => { page++; update(); });
+  controls.append(previous, label, next);
+  container.replaceChildren(table, controls);
+  update();
+}
 
 function shuffled(teams) {
   const result = [...teams];
@@ -70,6 +172,9 @@ function render() {
     const teams = fixedGroups ? original[groupIndex] : seasonPots.map((_, potIndex) => draws[potIndex]?.[groupIndex]);
     const includesHanbit = teams.includes(coachTeam);
     if (includesHanbit) hanbitGroup = letter;
+    const groupButton = drawGroupButtons[groupIndex];
+    groupButton.classList.toggle("hanbit-group", includesHanbit);
+    groupButton.setAttribute("aria-label", `${letter}조${includesHanbit ? " · 한빛고" : ""}`);
     const card = document.createElement("article");
     card.className = includesHanbit ? "group featured" : "group";
     const heading = document.createElement("h3");
@@ -110,9 +215,12 @@ function render() {
     groups.append(card);
   }
 
+  renderDrawGroup();
   const progress = groupView === "test" ? "test · 스토리보드" : fixedGroups ? "원작 조 편성" : draws.length ? `배정 ${draws.length * 8}/32팀` : "추첨 대기 · 32팀";
   status.textContent = hanbitGroup ? `${progress} · 한빛고 ${hanbitGroup}조` : progress;
   renderLeague();
+  groupAction.textContent = started ? "조별리그 보기 →" : leagueStart.hidden ? "추첨으로 →" : "조별리그 시작 →";
+  renderRankingView();
   renderSeasonProgress();
 }
 
@@ -132,7 +240,11 @@ function clearSeason() {
   knockoutStages = [];
   roundOf16 = [];
   selectedKnockoutStage = 0;
-  tournamentRanking.open = false;
+  leagueQualified.open = false;
+  activeScreen = "draw";
+  selectedDrawGroup = 0;
+  selectedRankingView = "players";
+  seasonEnd.querySelector("details").open = false;
   groupView = "draw";
   leagueMode = "draw";
 }
@@ -145,7 +257,7 @@ reset.addEventListener("click", () => {
 
 function renderSeasonProgress() {
   const result = seasonResults[season - 1];
-  seasonEnd.hidden = !result || league.hidden;
+  seasonEnd.hidden = !result;
   if (result && seasonAwards.dataset.season !== String(season)) {
     seasonAwards.replaceChildren(renderAwards(result.awards));
     seasonAwards.dataset.season = String(season);
@@ -158,23 +270,20 @@ function renderSeasonProgress() {
   seasonEnding.textContent = result
     ? `${season}년차 우승 · ${result.champion}${season === maxSeasons ? " · 10년 일정 완료" : ""}`
     : "";
-  seasonHistory.hidden = seasonResults.length === 0;
-  for (const { link, target } of navigation) {
-    link.hidden = Boolean(target.closest("[hidden]"));
-  }
   while (seasonWinners.children.length > seasonResults.length) {
     seasonWinners.lastElementChild.remove();
+    seasonYears.lastElementChild.remove();
   }
   seasonResults.slice(seasonWinners.children.length).forEach(entry => {
     const index = seasonWinners.children.length;
     const previousRanks = index === 0 ? firstSeasonRanks : new Map(
       seasonResults[index - 1].ranking.map((team, position) => [team, position + 1])
     );
-    const details = document.createElement("details");
-    const summary = leagueElement("summary", `${index + 1}년차${entry.mode === "test" ? " · test" : ""} · 우승 ${entry.champion}`);
+    const details = document.createElement("section");
+    const summary = leagueElement("h3", `${index + 1}년차${entry.mode === "test" ? " · test" : ""} · 우승 ${entry.champion}`);
     const runnerUp = leagueElement("p", `준우승 · ${entry.runnerUp}`, "season-runner-up");
     const frame = document.createElement("div");
-    frame.className = "ranking-scroll";
+    frame.className = "season-ranking";
     const comparison = index === 0 ? "최초 순위" : "전년 최종";
     const table = createRankingTable(`${index + 1}년차 시즌말 랭킹`, ["최종", "학교", comparison, "변화"]);
     const body = table.createTBody();
@@ -183,13 +292,32 @@ function renderSeasonProgress() {
       const previous = previousRanks.get(team);
       appendRankingRow(body, team, [`${rank}위`, team, previous ? `${previous}위` : "미랭크", rankingMovement(previous, rank)]);
     });
-    frame.append(table);
+    renderPagedTable(frame, table);
     const awards = document.createElement("details");
     awards.append(leagueElement("summary", "개인상과 베스트 11"), renderAwards(entry.awards));
     details.append(summary, runnerUp, frame, awards);
     const item = document.createElement("li");
     item.append(details);
     seasonWinners.append(item);
+    const year = leagueElement("button", `${index + 1}년차`);
+    year.type = "button";
+    year.setAttribute("aria-controls", "season-winners");
+    year.addEventListener("click", () => {
+      selectedHistoryYear = index;
+      renderSeasonYear();
+    });
+    seasonYears.append(year);
+    selectedHistoryYear = index;
+  });
+  selectedHistoryYear = Math.max(0, Math.min(selectedHistoryYear, seasonResults.length - 1));
+  renderSeasonYear();
+  renderScreens();
+}
+
+function renderSeasonYear() {
+  [...seasonYears.children].forEach((button, index) => {
+    button.setAttribute("aria-pressed", String(index === selectedHistoryYear));
+    seasonWinners.children[index].hidden = index !== selectedHistoryYear;
   });
 }
 
@@ -202,7 +330,7 @@ seasonNext.addEventListener("click", () => {
   clearSeason();
   renderRoster();
   render();
-  next.focus();
+  showScreen("draw");
 });
 
 live.addEventListener("click", () => {
@@ -211,11 +339,13 @@ live.addEventListener("click", () => {
 });
 canon.addEventListener("click", () => {
   groupView = "canon";
+  selectedDrawGroup = original.findIndex(teams => teams.includes(coachTeam));
   render();
 });
 
 storyboard.addEventListener("click", () => {
   groupView = "test";
+  selectedDrawGroup = original.findIndex(teams => teams.includes(coachTeam));
   render();
 });
 

@@ -101,22 +101,36 @@ function tournamentAwards(matches) {
   };
 }
 
-function playerRankingTable(title, field, totals, latest) {
-  const section = document.createElement("div");
-  section.append(leagueElement("h4", title));
+const playerRankingViews = [
+  { field: "goals", label: "득점", title: "득점 순위" },
+  { field: "assists", label: "도움", title: "도움 순위" }
+];
+const playerRankingPageSize = 6;
+const playerRankingPages = { goals: 0, assists: 0 };
+let activePlayerRanking = "goals";
+
+function rankedPlayers(totals, field) {
   const leaders = [...totals.values()]
     .filter(player => player[field] > 0)
     .sort((a, b) => b[field] - a[field] || a.name.localeCompare(b.name, "ko") || a.team.localeCompare(b.team, "ko"));
-  if (!leaders.length) {
-    section.append(leagueElement("p", "집계된 기록이 없어요.", "league-rules"));
-    return section;
+  let rank = 1;
+  return leaders.map((player, index) => {
+    if (index > 0 && player[field] !== leaders[index - 1][field]) rank = index + 1;
+    return { player, rank };
+  });
+}
+
+function playerRankingTable(title, field, entries, latest) {
+  const frame = document.createElement("div");
+  frame.className = "ranking-scroll player-ranking-page";
+  if (!entries.length) {
+    frame.append(leagueElement("p", "집계된 기록이 없어요.", "league-rules"));
+    return frame;
   }
 
   const table = createRankingTable(title, ["순위", "선수", "누적", "이번 라운드"]);
   const body = table.createTBody();
-  let rank = 1;
-  leaders.forEach((player, index) => {
-    if (index > 0 && player[field] !== leaders[index - 1][field]) rank = index + 1;
+  for (const { player, rank } of entries) {
     const change = latest.get(playerKey(player))?.[field] ?? 0;
     const row = body.insertRow();
     if (rank === 1) row.classList.add("player-ranking-leader");
@@ -125,25 +139,77 @@ function playerRankingTable(title, field, totals, latest) {
     const recent = leagueElement("td", change > 0 ? `+${change}` : "–");
     if (change) recent.className = "player-ranking-gain";
     row.append(leagueElement("td", `${rank}위`), name, leagueElement("td", player[field]), recent);
-  });
-  const frame = document.createElement("div");
-  frame.className = "ranking-scroll player-ranking-scroll";
-  frame.tabIndex = 0;
-  frame.setAttribute("role", "region");
-  frame.setAttribute("aria-label", title);
+  }
   frame.append(table);
-  section.append(frame);
-  return section;
+  return frame;
 }
 
 function renderPlayerRankings(roundLabel, matchRounds) {
   document.querySelector("#player-ranking-update").textContent = roundLabel;
+  if (matchRounds.length === 0) {
+    activePlayerRanking = "goals";
+    playerRankingPages.goals = 0;
+    playerRankingPages.assists = 0;
+  }
   const totals = collectPlayerTotals(matchRounds.flat());
   const latest = collectPlayerTotals(matchRounds.at(-1) ?? []);
-  document.querySelector("#player-ranking-tables").replaceChildren(
-    playerRankingTable("득점 순위", "goals", totals, latest),
-    playerRankingTable("도움 순위", "assists", totals, latest)
-  );
+  const rankings = new Map(playerRankingViews.map(({ field }) => [field, rankedPlayers(totals, field)]));
+
+  const section = document.createElement("div");
+  const tabs = leagueElement("div", "", "player-ranking-tabs");
+  tabs.setAttribute("role", "group");
+  tabs.setAttribute("aria-label", "개인 순위 종목");
+  const tableBody = document.createElement("div");
+  const pagination = leagueElement("div", "", "player-ranking-pages");
+  pagination.setAttribute("role", "group");
+  pagination.setAttribute("aria-label", "개인 순위 페이지");
+  const previous = leagueElement("button", "이전");
+  const next = leagueElement("button", "다음");
+  previous.type = "button";
+  next.type = "button";
+  const status = document.createElement("span");
+  status.setAttribute("role", "status");
+  pagination.append(previous, status, next);
+
+  const buttons = playerRankingViews.map(({ field, label }) => {
+    const button = leagueElement("button", label);
+    button.type = "button";
+    button.addEventListener("click", () => {
+      activePlayerRanking = field;
+      showPage();
+    });
+    tabs.append(button);
+    return { field, button };
+  });
+
+  function showPage() {
+    const { field, title } = playerRankingViews.find(view => view.field === activePlayerRanking);
+    const entries = rankings.get(field);
+    const totalPages = Math.max(1, Math.ceil(entries.length / playerRankingPageSize));
+    const page = Math.min(playerRankingPages[field], totalPages - 1);
+    playerRankingPages[field] = page;
+    const start = page * playerRankingPageSize;
+    buttons.forEach(({ field: buttonField, button }) => {
+      button.setAttribute("aria-pressed", String(buttonField === field));
+    });
+    tableBody.replaceChildren(playerRankingTable(title, field, entries.slice(start, start + playerRankingPageSize), latest));
+    pagination.hidden = totalPages === 1;
+    previous.disabled = page === 0;
+    next.disabled = page === totalPages - 1;
+    status.textContent = `${page + 1} / ${totalPages} 페이지`;
+  }
+
+  previous.addEventListener("click", () => {
+    playerRankingPages[activePlayerRanking]--;
+    showPage();
+  });
+  next.addEventListener("click", () => {
+    playerRankingPages[activePlayerRanking]++;
+    showPage();
+  });
+  section.append(tabs, tableBody, pagination);
+  showPage();
+  document.querySelector("#player-ranking-tables").replaceChildren(section);
 }
 
 function matchPlayerDetails(match, label = "선수 기록") {

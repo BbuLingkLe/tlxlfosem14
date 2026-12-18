@@ -1,6 +1,5 @@
 :root {
   color-scheme: dark;
-  scroll-padding-top: 62px;
   --page: #101814;
   --surface: #17211b;
   --line: #344338;
@@ -18,10 +17,11 @@ header { border-bottom: 1px solid var(--line); }
 .brand { gap: 11px; font-weight: 900; letter-spacing: .12em; }
 .mark { color: var(--page); background: var(--lime); display: grid; place-items: center; width: 31px; height: 31px; border-radius: 7px; }
 .edition, .section-head > span { color: var(--muted); font-size: 13px; }
-.section-nav { position: sticky; top: 0; z-index: 5; display: flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: var(--page); }
-.section-nav a { flex: 0 1 auto; padding: 13px 10px; border-radius: 6px; color: var(--text); font-size: 13px; font-weight: 750; text-align: center; text-decoration: none; white-space: nowrap; }
-.section-nav a:hover { color: var(--lime); background: var(--surface); }
-.section-nav a:focus-visible { outline: 2px solid var(--lime); outline-offset: -2px; }
+[hidden] { display: none !important; }
+.section-nav { position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--page); }
+.section-nav button { min-height: 42px; padding: 6px 3px; border-color: transparent; background: transparent; white-space: nowrap; }
+.section-nav button[aria-pressed=true], .touch-options button[aria-pressed=true], .player-ranking-tabs button[aria-pressed=true] { border-color: var(--lime); color: var(--lime); background: #263729; }
+.screen { margin-top: 16px; }
 .hero { margin: 16px 0 32px; padding: 35px 38px 23px; position: relative; isolation: isolate; overflow: hidden; border: 1px solid #405542; border-radius: 18px; background: linear-gradient(105deg, #1b2b21 14%, #243a28 100%); }
 .pitch { pointer-events: none; position: absolute; z-index: -1; top: -55px; right: -43px; width: 55%; height: 390px; transform: rotate(-14deg); border: 1px solid #adc19a35; background: repeating-linear-gradient(90deg, #acc4970b 0 11%, transparent 11% 22%); }
 .pitch::before, .pitch::after, .pitch i { content: ""; position: absolute; border: 1px solid #cce7b744; }
@@ -47,7 +47,7 @@ h2 { font-size: 20px; margin: 0; letter-spacing: -.04em; }
 .view { display: flex; gap: 4px; }
 .view button { padding: 6px 9px; background: transparent; border-color: transparent; color: var(--muted); }
 .view button[aria-pressed=true] { background: #263729; border-color: #405343; color: var(--text); }
-.groups { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.groups { margin-bottom: 12px; }
 .group, details { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
 .group.featured { border-color: #a4be5e; }
 .group h3 { margin: 0; padding: 10px 12px; background: #202e24; border-bottom: 1px solid var(--line); font-size: 13px; }
@@ -69,17 +69,16 @@ summary span { float: right; color: var(--muted); font-weight: 500; }
 .roster { display: grid; grid-template-columns: 1fr 1fr; padding: 0 10px 8px; gap: 3px 7px; }
 .roster li { font-size: 11px; padding: 5px 2px; }
 .rank { color: var(--muted); margin-right: 4px; font-variant-numeric: tabular-nums; }
-@media (max-width: 1100px) { .groups { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 740px) {
   .wrap { width: calc(100% - 28px); }
-  .section-nav a { flex: 1 1 auto; padding-inline: 3px; font-size: 12px; }
-  .layout { grid-template-columns: 1fr; }
+  .section-nav button { font-size: 12px; }
+  .layout { grid-template-columns: 1fr; gap: 16px; }
   .hero { padding: 25px 17px 17px; margin: 17px 0 20px; }
   .pitch { opacity: .48; }
   .masthead { height: 54px; }
 }
 
-#league { margin: 0 0 26px; padding: 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+:is(#league, #knockout, #rankings-screen, #season-history) { margin: 16px 0 26px; padding: 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
 .league-header, .league-controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .league-header { justify-content: space-between; }
 #league-status, .league-rules { margin: 6px 0; color: var(--muted); font-size: 13px; }
@@ -100,11 +99,10 @@ summary span { float: right; color: var(--muted); font-weight: 500; }
 .qualifier-pools h4, .bracket-title { margin: 0 0 6px; color: var(--lime); font-size: 13px; }
 .qualifier-pools li { padding: 3px 0; font-size: 12px; }
 @media (max-width: 740px) {
-  #league { padding: 13px; }
+  :is(#league, #knockout, #rankings-screen, #season-history) { padding: 13px; }
   .league-details { grid-template-columns: 1fr; }
 }
 
-#knockout { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
 #knockout-title { margin: 0; }
 #knockout-status { margin: 6px 0; color: var(--muted); font-size: 13px; }
 #knockout-rounds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin: 12px 0; }
@@ -121,18 +119,17 @@ summary span { float: right; color: var(--muted); font-weight: 500; }
 .bracket-team.eliminated { color: var(--muted); }
 #tournament-ranking { margin-top: 16px; }
 #tournament-ranking .league-rules { padding: 0 12px; }
-.ranking-scroll { max-height: 28rem; overflow: auto; }
-.ranking-scroll table { width: 100%; border-collapse: collapse; font-size: 12px; }
-.ranking-scroll :is(th, td) { padding: 6px 4px; text-align: center; border-bottom: 1px solid var(--line); }
-.ranking-scroll :is(th, td):nth-child(2) { text-align: left; }
-.ranking-scroll th { position: sticky; top: 0; background: var(--surface); color: var(--muted); white-space: nowrap; }
+:is(.ranking-scroll, #ranking-table, .season-ranking) table { width: 100%; border-collapse: collapse; font-size: 12px; }
+:is(.ranking-scroll, #ranking-table, .season-ranking) :is(th, td) { padding: 6px 4px; text-align: center; border-bottom: 1px solid var(--line); }
+:is(.ranking-scroll, #ranking-table, .season-ranking) :is(th, td):nth-child(2) { text-align: left; }
+:is(.ranking-scroll, #ranking-table, .season-ranking) th { color: var(--muted); white-space: nowrap; }
 
 #season-end { margin-top: 16px; }
 #season-ending { color: var(--lime); font-weight: 800; }
 #season-history { margin-bottom: 20px; }
-#season-winners { list-style: none; padding: 0 12px 12px; margin: 0; }
-#season-winners li + li { margin-top: 7px; }
-.season-runner-up { color: var(--muted); font-size: 12px; margin: 0; padding: 0 12px 8px; }
+#season-winners { list-style: none; padding: 0; margin: 0; }
+#season-winners h3 { margin: 4px 0 6px; font-size: 16px; }
+.season-runner-up { color: var(--muted); font-size: 12px; margin: 0 0 8px; }
 
 .match-player-details { grid-column: 1 / -1; margin-top: 4px; text-align: left; }
 .match-player-details summary { padding: 5px 8px; color: var(--muted); font-size: 11px; }
@@ -155,14 +152,22 @@ summary span { float: right; color: var(--muted); font-weight: 500; }
 
 #player-rankings { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--line); }
 #player-ranking-title { margin: 0; }
-#player-ranking-tables { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 8px; }
-#player-ranking-tables > div { min-width: 0; padding: 9px; border: 1px solid var(--line); border-radius: 8px; }
-#player-ranking-tables h4 { margin: 0 0 6px; font-size: 13px; }
-.player-ranking-scroll { max-height: 15rem; }
-.player-ranking-scroll small { display: block; color: var(--muted); }
+#player-ranking-tables { margin-top: 8px; }
+.player-ranking-page small { display: block; color: var(--muted); }
 .player-ranking-leader { background: #283828; color: var(--lime); }
 .player-ranking-gain { color: var(--lime); font-weight: 750; }
-@media (max-width: 740px) {
-  .section-nav a { padding-inline: 2px; }
-  #player-ranking-tables { grid-template-columns: 1fr; }
+.touch-options, .player-ranking-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.touch-options button, .player-ranking-tabs button, #knockout-rounds button { min-height: 42px; }
+.group-options { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); }
+.group-options button { padding-inline: 0; }
+.group-options .hanbit-group { color: var(--lime); }
+.table-pager, .player-ranking-pages { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 10px 0; font-size: 13px; color: var(--muted); }
+.table-pager button, .player-ranking-pages button { min-height: 42px; }
+#seed-roster { padding-bottom: 0; }
+#pots { padding: 0 8px 8px; }
+#league-qualified, #season-end details { margin-top: 12px; }
+#league-qualified-pools { padding: 0 12px 10px; }
+#team-ranking-title { margin: 12px 0 6px; }
+@media (max-width: 390px) {
+  .section-nav { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }

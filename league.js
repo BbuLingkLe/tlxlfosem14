@@ -1,11 +1,9 @@
-const league = document.querySelector("#league");
 const leagueStart = document.querySelector("#league-start");
 const leagueRound = document.querySelector("#league-round");
 const leagueGroup = document.querySelector("#league-group");
 const leagueStatus = document.querySelector("#league-status");
 const leagueDetails = document.querySelector("#league-details");
 const leagueQualified = document.querySelector("#league-qualified");
-const knockout = document.querySelector("#knockout");
 const knockoutNext = document.querySelector("#knockout-next");
 const knockoutStatus = document.querySelector("#knockout-status");
 const knockoutResults = document.querySelector("#knockout-results");
@@ -41,6 +39,19 @@ const pairings = [
 ];
 let leagueGroups = [];
 let roundsPlayed = 0;
+let selectedLeagueRound = 0;
+const leagueRoundOptions = document.querySelector("#league-rounds");
+const leagueRoundButtons = pairings.map((_, index) => {
+  const button = leagueElement("button", `${index + 1}라운드`);
+  button.type = "button";
+  button.setAttribute("aria-controls", "league-details");
+  button.addEventListener("click", () => {
+    selectedLeagueRound = index;
+    renderLeague();
+  });
+  leagueRoundOptions.append(button);
+  return button;
+});
 
 function goals(expected) {
   const limit = Math.exp(-expected);
@@ -284,7 +295,6 @@ const knockoutStageButtons = stageNames.map((name, stage) => {
 });
 
 function renderKnockout(leagueComplete) {
-  knockout.hidden = !leagueComplete;
   if (!leagueComplete) return;
 
   const stage = knockoutStages.length;
@@ -403,8 +413,11 @@ function appendRankingRow(body, team, values) {
 }
 
 function renderTournamentRanking() {
-  tournamentRanking.hidden = roundsPlayed === 0;
-  if (tournamentRanking.hidden) return;
+  if (roundsPlayed === 0) {
+    rankingUpdate.textContent = "첫 경기 대기";
+    rankingTable.replaceChildren();
+    return;
+  }
   const stage = knockoutStages.length;
   const finished = stage === stageNames.length;
   rankingUpdate.textContent = stage ? `${stageNames[stage - 1]} 후` : `조별 ${roundsPlayed}R 후`;
@@ -423,7 +436,7 @@ function renderTournamentRanking() {
       `${position}위`, record.team, lastYear ? `${lastYear}위` : "미랭크", rankingMovement(lastYear, position), difference
     ]);
   });
-  rankingTable.replaceChildren(table);
+  renderPagedTable(rankingTable, table);
 }
 
 function leagueElement(tag, value, className = "") {
@@ -436,11 +449,14 @@ function leagueElement(tag, value, className = "") {
 function renderLeague() {
   const started = leagueGroups.length > 0;
   leagueStart.hidden = (draws.length !== seasonPots.length && groupView === "draw") || started;
-  league.hidden = !started || groupView !== leagueMode;
-  if (league.hidden) return;
+  if (!started) return;
 
   const complete = roundsPlayed === pairings.length;
-  leagueRound.disabled = complete;
+  leagueRound.hidden = complete;
+  document.querySelector("#open-knockout").hidden = !complete;
+  leagueRoundButtons.forEach((button, index) =>
+    button.setAttribute("aria-pressed", String(index === selectedLeagueRound))
+  );
   leagueRound.textContent = complete ? "조별리그 종료" : `${roundsPlayed + 1}라운드 진행`;
   const hanbit = leagueGroups.find(group => group.teams.includes(coachTeam));
   const isStoryboard = leagueMode === "test";
@@ -471,24 +487,20 @@ function renderLeague() {
   });
   const schedule = document.createElement("div");
   schedule.className = "league-schedule";
-  schedule.append(leagueElement("h3", `${group.letter}조 경기 일정`));
-  group.rounds.forEach((matches, index) => {
-    schedule.append(leagueElement("h4", `${index + 1}라운드`));
-    const list = document.createElement("ul");
-    for (const match of matches) {
-      const { home, away, score } = match;
-      const row = document.createElement("li");
-      const result = score ? score.join(" : ") : "예정";
-      row.append(
-        leagueElement("span", home, home === coachTeam ? "hanbit" : ""),
-        leagueElement("strong", result),
-        leagueElement("span", away, away === coachTeam ? "hanbit" : "")
-      );
-      if (match.playerStats) row.append(matchPlayerDetails(match));
-      list.append(row);
-    }
-    schedule.append(list);
-  });
+  schedule.append(leagueElement("h3", `${group.letter}조 · ${selectedLeagueRound + 1}라운드`));
+  const list = document.createElement("ul");
+  for (const match of group.rounds[selectedLeagueRound]) {
+    const { home, away, score } = match;
+    const row = document.createElement("li");
+    row.append(
+      leagueElement("span", home, home === coachTeam ? "hanbit" : ""),
+      leagueElement("strong", score ? score.join(" : ") : "예정"),
+      leagueElement("span", away, away === coachTeam ? "hanbit" : "")
+    );
+    if (match.playerStats) row.append(matchPlayerDetails(match));
+    list.append(row);
+  }
+  schedule.append(list);
   leagueDetails.replaceChildren(table, schedule);
   renderKnockout(complete);
   renderTournamentRanking();
@@ -508,12 +520,13 @@ function renderLeague() {
       pool.append(leagueElement("h4", label), list);
       pools.append(pool);
     }
-    leagueQualified.replaceChildren(leagueElement("h3", "16강 진출팀"), pools);
+    document.querySelector("#league-qualified-pools").replaceChildren(pools);
   }
 }
 
 leagueStart.addEventListener("click", () => {
   leagueMode = groupView;
+  selectedLeagueRound = 0;
   leagueGroups = [...letters].map((letter, index) => {
     const teams = leagueMode !== "draw" ? [...original[index]] : draws.map(pot => pot[index]);
     const rounds = pairings.map(round => round.map(([home, away]) => ({
@@ -533,7 +546,7 @@ leagueStart.addEventListener("click", () => {
   }));
   leagueGroup.value = String(leagueGroups.findIndex(group => group.teams.includes(coachTeam)));
   render();
-  document.querySelector("#league-title").focus();
+  showScreen("league");
 });
 
 leagueRound.addEventListener("click", () => {
@@ -547,6 +560,7 @@ leagueRound.addEventListener("click", () => {
       recordPlayerStats(match);
     });
   }
+  selectedLeagueRound = roundsPlayed;
   roundsPlayed++;
   if (roundsPlayed === pairings.length) {
     roundOf16 = leagueMode === "test" ? nextKnockoutPairs(0) : firstKnockoutPairs();
