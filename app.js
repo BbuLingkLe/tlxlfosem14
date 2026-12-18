@@ -28,13 +28,14 @@ let groupView = "draw";
 
 let activeScreen = "draw";
 let selectedDrawGroup = 0;
+let selectedDrawSeed = 0;
 let selectedHistoryYear = 0;
 let selectedRankingView = "players";
 const groupAction = document.querySelector("#group-action");
 const groupNext = document.querySelector("#group-next");
 const groupAll = document.querySelector("#group-all");
 const groupDrawActions = document.querySelector("#group-draw-actions");
-const drawPreview = document.querySelector("#draw-preview");
+const drawSeedOptions = document.querySelector("#draw-seed-options");
 const drawPreviewTitle = document.querySelector("#draw-preview-title");
 const drawPreviewTeams = document.querySelector("#draw-preview-teams");
 const seasonYears = document.querySelector("#season-years");
@@ -163,22 +164,45 @@ function shuffled(teams) {
   return result;
 }
 
+const drawSeedButtons = pots.map((_, index) => {
+  const button = leagueElement("button", `${index + 1}시드`);
+  button.type = "button";
+  button.setAttribute("aria-controls", "draw-preview-teams");
+  button.addEventListener("click", () => {
+    selectedDrawSeed = index;
+    renderDrawPreview();
+  });
+  drawSeedOptions.append(button);
+  return button;
+});
+
 function renderDrawPreview() {
-  const lastDraw = draws.at(-1);
-  drawPreview.hidden = !lastDraw;
-  if (!lastDraw) return;
-  drawPreviewTitle.textContent = `${draws.length}시드 추첨 결과`;
-  drawPreviewTeams.replaceChildren(...lastDraw.map((team, index) => {
-    const button = leagueElement("button", "", team === coachTeam ? "hanbit" : "");
-    button.type = "button";
-    button.append(leagueElement("strong", `${letters[index]}조`), leagueElement("span", team));
-    button.addEventListener("click", () => {
-      groupView = "draw";
-      selectedDrawGroup = index;
-      render();
-      showScreen("groups");
-    });
-    return button;
+  drawSeedButtons.forEach((button, index) => {
+    button.setAttribute("aria-pressed", String(index === selectedDrawSeed));
+    button.setAttribute("aria-label", `${index + 1}시드 ${draws[index] ? "추첨 결과" : "명단"}`);
+  });
+  const drawnTeams = draws[selectedDrawSeed];
+  drawPreviewTitle.textContent = `${selectedDrawSeed + 1}시드 ${drawnTeams ? "추첨 결과" : "명단"}`;
+  const teams = drawnTeams ?? seasonPots[selectedDrawSeed];
+  drawPreviewTeams.replaceChildren(...teams.map((team, index) => {
+    const item = document.createElement("li");
+    const name = leagueElement("span", team, team === coachTeam ? "hanbit" : "");
+    if (drawnTeams) {
+      const button = leagueElement("button", "");
+      button.type = "button";
+      button.append(leagueElement("strong", `${letters[index]}조`), name);
+      button.addEventListener("click", () => {
+        groupView = "draw";
+        selectedDrawGroup = index;
+        render();
+        showScreen("groups");
+      });
+      item.append(button);
+    } else {
+      const rank = ranks.has(team) ? `${ranks.get(team)}위` : "미랭크";
+      item.append(name, leagueElement("span", rank, "slot-rank"));
+    }
+    return item;
   }));
 }
 
@@ -272,6 +296,7 @@ function draw(count) {
   for (const pot of seasonPots.slice(draws.length, draws.length + count)) {
     draws.push(shuffled(pot));
   }
+  selectedDrawSeed = draws.length - 1;
   render();
 }
 next.addEventListener("click", () => draw(1));
@@ -294,6 +319,7 @@ function clearLeague() {
 function clearSeason() {
   clearLeague();
   draws.length = 0;
+  selectedDrawSeed = 0;
   activeScreen = "draw";
   selectedDrawGroup = 0;
   groupView = "draw";
@@ -302,6 +328,7 @@ function clearSeason() {
 reset.addEventListener("click", () => {
   if (leagueGroups.length && leagueMode !== "draw") {
     draws.length = 0;
+    selectedDrawSeed = 0;
   } else {
     if (seasonResults.length === season) seasonResults.pop();
     clearSeason();

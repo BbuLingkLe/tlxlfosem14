@@ -130,11 +130,11 @@ function playMatch(match) {
   }
 }
 
-function standings(group) {
+function standings(group, throughRound = group.rounds.length) {
   const records = new Map(group.teams.map(team => [team, {
     team, played: 0, points: 0, scored: 0, difference: 0
   }]));
-  for (const { home, away, score } of group.rounds.flat()) {
+  for (const { home, away, score } of group.rounds.slice(0, throughRound).flat()) {
     if (!score) continue;
     const [homeGoals, awayGoals] = score;
     for (const [team, scored, conceded] of [[home, homeGoals, awayGoals], [away, awayGoals, homeGoals]]) {
@@ -466,8 +466,10 @@ function renderLeague() {
   leagueStatus.textContent = complete ? finalStatus : progress;
 
   const group = leagueGroups[Number(leagueGroup.value)];
+  const standingsRound = Math.min(selectedLeagueRound + 1, roundsPlayed);
+  const standingsLabel = standingsRound ? `${standingsRound}라운드 종료 순위표` : "경기 전 순위표";
   const table = document.createElement("table");
-  table.append(leagueElement("caption", `${group.letter}조 순위표`));
+  table.append(leagueElement("caption", `${group.letter}조 · ${standingsLabel}`));
   const head = table.createTHead().insertRow();
   for (const label of ["순위", "학교", "경기", "득점", "득실", "승점"]) {
     const cell = leagueElement("th", label);
@@ -475,10 +477,10 @@ function renderLeague() {
     head.append(cell);
   }
   const body = table.createTBody();
-  standings(group).forEach((record, index) => {
+  standings(group, standingsRound).forEach((record, index) => {
     const row = body.insertRow();
     if (record.team === coachTeam) row.className = "hanbit";
-    const position = roundsPlayed ? index + 1 : "–";
+    const position = standingsRound ? index + 1 : "–";
     const difference = record.difference > 0 ? `+${record.difference}` : record.difference;
     for (const value of [position, record.team, record.played, record.scored, difference, record.points]) {
       row.append(leagueElement("td", value));
