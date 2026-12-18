@@ -31,6 +31,12 @@ let selectedDrawGroup = 0;
 let selectedHistoryYear = 0;
 let selectedRankingView = "players";
 const groupAction = document.querySelector("#group-action");
+const groupNext = document.querySelector("#group-next");
+const groupAll = document.querySelector("#group-all");
+const groupDrawActions = document.querySelector("#group-draw-actions");
+const drawPreview = document.querySelector("#draw-preview");
+const drawPreviewTitle = document.querySelector("#draw-preview-title");
+const drawPreviewTeams = document.querySelector("#draw-preview-teams");
 const seasonYears = document.querySelector("#season-years");
 const screens = [...document.querySelectorAll("[data-screen]")];
 const navigation = [...document.querySelectorAll("[data-open-screen]")];
@@ -101,15 +107,22 @@ function renderDrawGroup() {
   });
 }
 
-groupAction.addEventListener("click", () => {
-  if (leagueGroups.length) {
+groupAction.addEventListener("click", () => openLeague(groupView));
+leagueStart.addEventListener("click", () => openLeague("draw"));
+
+function openLeague(mode) {
+  if (leagueGroups.length && leagueMode === mode) {
     showScreen("league");
-  } else if (!leagueStart.hidden) {
-    leagueStart.click();
-  } else {
-    showScreen("draw");
+    return;
   }
-});
+  if (leagueGroups.length) {
+    const confirmed = window.confirm("이 편성으로 시작하면 현재 연차의 경기 진행이 초기화돼요. 새 대회를 시작할까요?");
+    if (!confirmed) return;
+    if (seasonResults.length === season) seasonResults.pop();
+    clearLeague();
+  }
+  startLeague(mode);
+}
 
 document.querySelector("#open-knockout").addEventListener("click", () => showScreen("knockout"));
 
@@ -150,6 +163,25 @@ function shuffled(teams) {
   return result;
 }
 
+function renderDrawPreview() {
+  const lastDraw = draws.at(-1);
+  drawPreview.hidden = !lastDraw;
+  if (!lastDraw) return;
+  drawPreviewTitle.textContent = `${draws.length}시드 추첨 결과`;
+  drawPreviewTeams.replaceChildren(...lastDraw.map((team, index) => {
+    const button = leagueElement("button", "", team === coachTeam ? "hanbit" : "");
+    button.type = "button";
+    button.append(leagueElement("strong", `${letters[index]}조`), leagueElement("span", team));
+    button.addEventListener("click", () => {
+      groupView = "draw";
+      selectedDrawGroup = index;
+      render();
+      showScreen("groups");
+    });
+    return button;
+  }));
+}
+
 function render() {
   const isComplete = draws.length === seasonPots.length;
   const started = leagueGroups.length > 0;
@@ -157,10 +189,18 @@ function render() {
   seasonLabel.textContent = `${season}년차 / ${maxSeasons}년`;
   canon.hidden = season !== 1;
   storyboard.hidden = season !== 1;
-  next.innerHTML = isComplete ? "추첨 완료" : `${draws.length + 1}시드 추첨 <span aria-hidden="true">→</span>`;
-  next.disabled = isComplete || started || fixedGroups;
-  all.disabled = isComplete || started || fixedGroups;
-  reset.disabled = draws.length === 0 && !fixedGroups && !started;
+
+  const nextLabel = isComplete ? "추첨 완료" : `${draws.length + 1}시드 추첨 →`;
+  next.textContent = nextLabel;
+  groupNext.textContent = nextLabel;
+  next.disabled = all.disabled = groupNext.disabled = groupAll.disabled = isComplete;
+  groupDrawActions.hidden = fixedGroups || isComplete;
+  const otherLeague = started && leagueMode !== "draw";
+  reset.disabled = draws.length === 0 && (!started || otherLeague);
+  reset.textContent = otherLeague ? "내 추첨 초기화" : "초기화";
+  leagueStart.hidden = !isComplete;
+  leagueStart.textContent = started && !otherLeague ? "조별리그 보기 →" : "조별리그 시작 →";
+  renderDrawPreview();
   live.setAttribute("aria-pressed", String(groupView === "draw"));
   canon.setAttribute("aria-pressed", String(groupView === "canon"));
   storyboard.setAttribute("aria-pressed", String(groupView === "test"));
@@ -216,10 +256,13 @@ function render() {
   }
 
   renderDrawGroup();
-  const progress = groupView === "test" ? "test · 스토리보드" : fixedGroups ? "원작 조 편성" : draws.length ? `배정 ${draws.length * 8}/32팀` : "추첨 대기 · 32팀";
-  status.textContent = hanbitGroup ? `${progress} · 한빛고 ${hanbitGroup}조` : progress;
+  const drawProgress = draws.length ? `배정 ${draws.length * 8}/32팀` : "추첨 대기 · 32팀";
+  status.textContent = drawProgress;
+  const groupProgress = groupView === "test" ? "test · 스토리보드" : fixedGroups ? "원작 조 편성" : drawProgress;
+  document.querySelector("#group-progress").textContent = hanbitGroup ? `${groupProgress} · 한빛고 ${hanbitGroup}조` : groupProgress;
   renderLeague();
-  groupAction.textContent = started ? "조별리그 보기 →" : leagueStart.hidden ? "추첨으로 →" : "조별리그 시작 →";
+  groupAction.hidden = !fixedGroups && !isComplete;
+  groupAction.textContent = started && leagueMode === groupView ? "조별리그 보기 →" : "조별리그 시작 →";
   renderRankingView();
   renderSeasonProgress();
 }
@@ -233,25 +276,36 @@ function draw(count) {
 }
 next.addEventListener("click", () => draw(1));
 all.addEventListener("click", () => draw(seasonPots.length));
-function clearSeason() {
-  draws.length = 0;
+groupNext.addEventListener("click", () => draw(1));
+groupAll.addEventListener("click", () => draw(seasonPots.length));
+
+function clearLeague() {
   leagueGroups = [];
   roundsPlayed = 0;
   knockoutStages = [];
   roundOf16 = [];
   selectedKnockoutStage = 0;
   leagueQualified.open = false;
-  activeScreen = "draw";
-  selectedDrawGroup = 0;
   selectedRankingView = "players";
   seasonEnd.querySelector("details").open = false;
-  groupView = "draw";
   leagueMode = "draw";
 }
 
+function clearSeason() {
+  clearLeague();
+  draws.length = 0;
+  activeScreen = "draw";
+  selectedDrawGroup = 0;
+  groupView = "draw";
+}
+
 reset.addEventListener("click", () => {
-  if (seasonResults.length === season) seasonResults.pop();
-  clearSeason();
+  if (leagueGroups.length && leagueMode !== "draw") {
+    draws.length = 0;
+  } else {
+    if (seasonResults.length === season) seasonResults.pop();
+    clearSeason();
+  }
   render();
 });
 

@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101814">
 <title>더 클라시커 | 전국대회 조 추첨</title>
-<link rel="stylesheet" href="style.css?v=c08dafe62d">
+<link rel="stylesheet" href="style.css?v=9456f26913">
 <script src="teams.js?v=0d81b5b" defer></script>
 <script src="rosters.js?v=104df672b4" defer></script>
 <script src="players.js?v=1a8ad62163" defer></script>
-<script src="league.js?v=4e125f87a8" defer></script>
-<script src="app.js?v=83b24aae4d" defer></script>
+<script src="league.js?v=b18651d9ab" defer></script>
+<script src="app.js?v=1c56e08ae4" defer></script>
 </head>
 <body>
 <header><div class="wrap masthead"><div class="brand"><span class="mark" aria-hidden="true">✦</span> THE CLASICO</div><span class="edition">전국 고교 축구대회</span></div></header>
@@ -35,6 +35,10 @@
       <button id="reset" class="quiet" disabled>초기화</button>
     </div>
     <p id="status" role="status">추첨 대기 · 32팀</p>
+    <section id="draw-preview" aria-labelledby="draw-preview-title" hidden>
+      <h2 id="draw-preview-title"></h2>
+      <div id="draw-preview-teams"></div>
+    </section>
   </section>
   <section id="league" class="screen" aria-labelledby="league-title" data-screen="league" hidden>
     <div class="league-header">
@@ -114,6 +118,11 @@
           <button id="storyboard" aria-pressed="false">test</button>
         </div>
       </div>
+      <div id="group-draw-actions" class="actions" aria-label="내 조 추첨">
+        <button id="group-next" class="primary"></button>
+        <button id="group-all">남은 시드 한 번에 추첨</button>
+      </div>
+      <p id="group-progress" role="status"></p>
       <div id="group-options" class="touch-options group-options" role="group" aria-label="조 선택"></div>
       <div id="groups" class="groups"></div>
       <button id="group-action" class="primary"></button>

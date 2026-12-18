@@ -448,7 +448,6 @@ function leagueElement(tag, value, className = "") {
 
 function renderLeague() {
   const started = leagueGroups.length > 0;
-  leagueStart.hidden = (draws.length !== seasonPots.length && groupView === "draw") || started;
   if (!started) return;
 
   const complete = roundsPlayed === pairings.length;
@@ -524,8 +523,8 @@ function renderLeague() {
   }
 }
 
-leagueStart.addEventListener("click", () => {
-  leagueMode = groupView;
+function startLeague(mode) {
+  leagueMode = mode;
   selectedLeagueRound = 0;
   leagueGroups = [...letters].map((letter, index) => {
     const teams = leagueMode !== "draw" ? [...original[index]] : draws.map(pot => pot[index]);
@@ -547,7 +546,7 @@ leagueStart.addEventListener("click", () => {
   leagueGroup.value = String(leagueGroups.findIndex(group => group.teams.includes(coachTeam)));
   render();
   showScreen("league");
-});
+}
 
 leagueRound.addEventListener("click", () => {
   for (const group of leagueGroups) {
