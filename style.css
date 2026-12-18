@@ -152,3 +152,17 @@ summary span { float: right; color: var(--muted); font-weight: 500; }
 .lineup-teams strong { font-size: 11px; }
 .lineup-teams p { padding: 2px 0; }
 .lineup-teams p:last-child { padding-bottom: 0; }
+
+#player-rankings { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--line); }
+#player-ranking-title { margin: 0; }
+#player-ranking-tables { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 8px; }
+#player-ranking-tables > div { min-width: 0; padding: 9px; border: 1px solid var(--line); border-radius: 8px; }
+#player-ranking-tables h4 { margin: 0 0 6px; font-size: 13px; }
+.player-ranking-scroll { max-height: 15rem; }
+.player-ranking-scroll small { display: block; color: var(--muted); }
+.player-ranking-leader { background: #283828; color: var(--lime); }
+.player-ranking-gain { color: var(--lime); font-weight: 750; }
+@media (max-width: 740px) {
+  .section-nav a { padding-inline: 2px; }
+  #player-ranking-tables { grid-template-columns: 1fr; }
+}

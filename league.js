@@ -327,6 +327,23 @@ function renderKnockout(leagueComplete) {
   knockoutResults.classList.toggle("final-view", view === 3);
 }
 
+function playedPlayerRounds() {
+  const groupRounds = pairings.slice(0, roundsPlayed).map((_, index) =>
+    leagueGroups.flatMap(group => group.rounds[index])
+  );
+  const knockoutRounds = knockoutStages.map(stage =>
+    stage.flatMap(match => match.legs ?? (match.thirdPlace ? [match, match.thirdPlace] : [match]))
+  );
+  return groupRounds.concat(knockoutRounds);
+}
+
+function updatePlayerRankings() {
+  const stage = knockoutStages.length;
+  const label = stage ? `${stageNames[stage - 1]} 후`
+    : roundsPlayed ? `조별리그 ${roundsPlayed}라운드 후` : "첫 경기 대기";
+  renderPlayerRankings(label, playedPlayerRounds());
+}
+
 function calculateTournamentRanking() {
   const records = new Map(leagueGroups.flatMap(group => group.teams.map(team => [
     team, { team, rating: 1500 + 2 * previousSeasonStrength(team) + 250 * schoolPrestige(team), difference: 0 }
@@ -475,6 +492,7 @@ function renderLeague() {
   leagueDetails.replaceChildren(table, schedule);
   renderKnockout(complete);
   renderTournamentRanking();
+  updatePlayerRankings();
   leagueQualified.hidden = !complete;
   if (complete) {
     const pools = document.createElement("div");
@@ -561,6 +579,7 @@ knockoutNext.addEventListener("click", () => {
   selectedKnockoutStage = stage;
   renderKnockout(true);
   renderTournamentRanking();
+  updatePlayerRankings();
   if (knockoutStages.length === stageNames.length) {
     const final = knockoutStages.at(-1)[0];
     const finishes = new Map(allTeams.map(team => [team, 0]));
@@ -575,11 +594,8 @@ knockoutNext.addEventListener("click", () => {
     for (const [team, round] of finishes) finishes.set(team, finishPoints[round]);
     finishes.set(final.winner, 4);
     if (leagueMode === "test") finishes.set(storyboardMatch(storyboardThirdPlace).winner, 2.5);
-    const groupMatches = leagueGroups.flatMap(group => group.rounds.flat());
-    const tournamentMatches = knockoutStages.flat().flatMap(match => match.legs ?? [match]);
-    if (final.thirdPlace) tournamentMatches.push(final.thirdPlace);
     seasonResults.push({
-      awards: tournamentAwards(groupMatches.concat(tournamentMatches)),
+      awards: tournamentAwards(playedPlayerRounds().flat()),
       mode: leagueMode,
       champion: final.winner,
       runnerUp: final.winner === final.home ? final.away : final.home,

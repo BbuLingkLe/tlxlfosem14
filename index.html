@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101814">
 <title>더 클라시커 | 전국대회 조 추첨</title>
-<link rel="stylesheet" href="style.css?v=f3d6a10ae3">
+<link rel="stylesheet" href="style.css?v=0adc41a205">
 <script src="teams.js?v=0d81b5b" defer></script>
 <script src="rosters.js?v=104df672b4" defer></script>
-<script src="players.js?v=f081654e08" defer></script>
-<script src="league.js?v=8e7916c4b5" defer></script>
+<script src="players.js?v=73f1cdf7ac" defer></script>
+<script src="league.js?v=7f319851b8" defer></script>
 <script src="app.js?v=c639f2ea6f" defer></script>
 </head>
 <body>
@@ -20,6 +20,7 @@
     <a href="#group-title">조 편성</a>
     <a href="#league-title" hidden>조별리그</a>
     <a href="#knockout-title" hidden>토너먼트</a>
+    <a href="#player-ranking-title" hidden>개인 순위</a>
     <a href="#season-history-title" hidden>시즌 기록</a>
   </nav>
   <section id="draw-section" class="hero" aria-labelledby="title" tabindex="-1">
@@ -62,6 +63,13 @@
       </div>
       <div id="knockout-rounds" role="group" aria-label="토너먼트 라운드"></div>
       <div id="knockout-results"></div>
+    </section>
+    <section id="player-rankings" aria-labelledby="player-ranking-title">
+      <div class="league-header">
+        <h3 id="player-ranking-title" tabindex="-1">개인 순위</h3>
+        <p id="player-ranking-update" class="league-rules" role="status"></p>
+      </div>
+      <div id="player-ranking-tables"></div>
     </section>
     <div id="season-end" hidden>
       <p id="season-ending" role="status"></p>

@@ -67,7 +67,7 @@ function playerKey(player) {
   return `${player.team}|${player.name}`;
 }
 
-function tournamentAwards(matches) {
+function collectPlayerTotals(matches) {
   const players = new Map();
   for (const { playerStats } of matches) {
     for (const matchRecord of playerStats.performance) {
@@ -81,7 +81,11 @@ function tournamentAwards(matches) {
       players.set(key, record);
     }
   }
-  const entries = [...players.values()];
+  return players;
+}
+
+function tournamentAwards(matches) {
+  const entries = [...collectPlayerTotals(matches).values()];
   const impact = player => 3 * player.goals + 2 * player.assists + 1.5 * player.cleanSheets + 3 * player.mvpCount;
   const ordered = entries.sort((a, b) => impact(b) - impact(a) || b.mvpCount - a.mvpCount);
   const leaders = field => {
@@ -95,6 +99,51 @@ function tournamentAwards(matches) {
     bestXI: Object.entries(formation).flatMap(([position, count]) =>
       ordered.filter(player => player.position === position).slice(0, count))
   };
+}
+
+function playerRankingTable(title, field, totals, latest) {
+  const section = document.createElement("div");
+  section.append(leagueElement("h4", title));
+  const leaders = [...totals.values()]
+    .filter(player => player[field] > 0)
+    .sort((a, b) => b[field] - a[field] || a.name.localeCompare(b.name, "ko") || a.team.localeCompare(b.team, "ko"));
+  if (!leaders.length) {
+    section.append(leagueElement("p", "집계된 기록이 없어요.", "league-rules"));
+    return section;
+  }
+
+  const table = createRankingTable(title, ["순위", "선수", "누적", "이번 라운드"]);
+  const body = table.createTBody();
+  let rank = 1;
+  leaders.forEach((player, index) => {
+    if (index > 0 && player[field] !== leaders[index - 1][field]) rank = index + 1;
+    const change = latest.get(playerKey(player))?.[field] ?? 0;
+    const row = body.insertRow();
+    if (rank === 1) row.classList.add("player-ranking-leader");
+    const name = document.createElement("td");
+    name.append(leagueElement("strong", player.name), leagueElement("small", player.team));
+    const recent = leagueElement("td", change > 0 ? `+${change}` : "–");
+    if (change) recent.className = "player-ranking-gain";
+    row.append(leagueElement("td", `${rank}위`), name, leagueElement("td", player[field]), recent);
+  });
+  const frame = document.createElement("div");
+  frame.className = "ranking-scroll player-ranking-scroll";
+  frame.tabIndex = 0;
+  frame.setAttribute("role", "region");
+  frame.setAttribute("aria-label", title);
+  frame.append(table);
+  section.append(frame);
+  return section;
+}
+
+function renderPlayerRankings(roundLabel, matchRounds) {
+  document.querySelector("#player-ranking-update").textContent = roundLabel;
+  const totals = collectPlayerTotals(matchRounds.flat());
+  const latest = collectPlayerTotals(matchRounds.at(-1) ?? []);
+  document.querySelector("#player-ranking-tables").replaceChildren(
+    playerRankingTable("득점 순위", "goals", totals, latest),
+    playerRankingTable("도움 순위", "assists", totals, latest)
+  );
 }
 
 function matchPlayerDetails(match, label = "선수 기록") {
