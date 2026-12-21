@@ -23,6 +23,14 @@ const knockoutStrengths = new Map([
   ["서울 삼성공고", 0.22],
   ["서울 한빛고", 0.17]
 ]);
+// Match-strength bonuses calibrated against full randomized tournaments, not per-match title odds.
+const drawKnockoutBonuses = new Map([
+  [hyesin, 2.91],
+  ["경기 혜강공고", 1.74],
+  ["서울 중앙고", 0.87],
+  ["서울 한빛고", 1.22],
+  ["서울 태양고", 1.84]
+]);
 // Verified standout players in the current tournament rosters.
 const standoutPlayers = new Map([
   ["서울 중앙고", ["문재혁", "차이현", "류시온"]],
@@ -83,7 +91,19 @@ function knockoutStrength(team) {
   return topTenBonus + (knockoutStrengths.get(team) ?? 0);
 }
 
+function drawKnockoutRating(team) {
+  const currentStrength = (standoutPlayers.get(team)?.length ?? 0) * 0.03
+    + 0.0025 * previousSeasonStrength(team)
+    + schoolPrestige(team)
+    + knockoutStrength(team);
+  return 4 * currentStrength + (drawKnockoutBonuses.get(team) ?? 0);
+}
+
 function teamWinChance(home, away, stage) {
+  if (leagueMode === "draw" && stage !== undefined) {
+    const difference = drawKnockoutRating(away) - drawKnockoutRating(home);
+    return 1 / (1 + Math.exp(difference));
+  }
   if (home === hyesin || away === hyesin) {
     return home === hyesin ? hyesinWinChance : 1 - hyesinWinChance;
   }
@@ -294,13 +314,35 @@ const knockoutStageButtons = stageNames.map((name, stage) => {
   return button;
 });
 
+function thirdPlacePair() {
+  if (leagueMode === "test") return storyboardThirdPlace.slice(0, 2);
+  return knockoutStages[2].map(({ home, away, winner }) => winner === home ? away : home);
+}
+
+function renderThirdPlace(complete) {
+  const section = document.createElement("section");
+  const [home, away] = thirdPlacePair();
+  const match = complete ? knockoutStages[3][0].thirdPlace : null;
+  const score = match ? match.score.join(" : ") : "예정";
+  section.append(
+    leagueElement("h4", "3·4위전", "bracket-title"),
+    leagueElement("p", `${home} ${score} ${away}`, "league-rules")
+  );
+  if (match) {
+    const decision = match.score[0] === match.score[1] ? " · 승부차기" : "";
+    section.append(leagueElement("p", `3위 · ${match.winner}${decision}`, "league-rules"), matchPlayerDetails(match));
+  }
+  return section;
+}
+
 function renderKnockout(leagueComplete) {
   if (!leagueComplete) return;
 
   const stage = knockoutStages.length;
   const complete = stage === stageNames.length;
   knockoutNext.disabled = complete;
-  knockoutNext.textContent = complete ? "대회 종료" : `${stageNames[stage]} 진행`;
+  const nextLabel = stage === 3 ? "결승·3·4위전" : stageNames[stage];
+  knockoutNext.textContent = complete ? "대회 종료" : `${nextLabel} 진행`;
   const survivors = new Set(complete ? [knockoutStages.at(-1)[0].winner] : nextKnockoutPairs(stage).flat());
   knockoutStatus.textContent = complete
     ? `우승 · ${[...survivors][0]}`
@@ -324,25 +366,16 @@ function renderKnockout(leagueComplete) {
     column.append(leagueElement("h4", heading, "bracket-title"), list);
     return column;
   }));
-  if (view === 3 && complete && leagueMode === "test") {
-    const match = knockoutStages.at(-1)[0].thirdPlace;
-    const section = document.createElement("section");
-    section.append(
-      leagueElement("h4", "3·4위전", "bracket-title"),
-      leagueElement("p", `${match.home} ${match.score.join(" : ")} ${match.away}`, "league-rules"),
-      matchPlayerDetails(match)
-    );
-    knockoutResults.append(section);
-  }
+  if (view === 3 && stage >= 3) knockoutResults.append(renderThirdPlace(complete));
   knockoutResults.classList.toggle("final-view", view === 3);
 }
 
-function playedPlayerRounds() {
+function playedMatchRounds() {
   const groupRounds = pairings.slice(0, roundsPlayed).map((_, index) =>
     leagueGroups.flatMap(group => group.rounds[index])
   );
   const knockoutRounds = knockoutStages.map(stage =>
-    stage.flatMap(match => match.legs ?? (match.thirdPlace ? [match, match.thirdPlace] : [match]))
+    stage.flatMap(match => match.legs ?? (match.thirdPlace ? [match.thirdPlace, match] : [match]))
   );
   return groupRounds.concat(knockoutRounds);
 }
@@ -351,24 +384,14 @@ function updatePlayerRankings() {
   const stage = knockoutStages.length;
   const label = stage ? `${stageNames[stage - 1]} 후`
     : roundsPlayed ? `조별리그 ${roundsPlayed}라운드 후` : "첫 경기 대기";
-  renderPlayerRankings(label, playedPlayerRounds());
+  renderPlayerRankings(label, playedMatchRounds());
 }
 
 function calculateTournamentRanking() {
   const records = new Map(leagueGroups.flatMap(group => group.teams.map(team => [
     team, { team, rating: 1500 + 2 * previousSeasonStrength(team) + 250 * schoolPrestige(team), difference: 0 }
   ])));
-  const groupRounds = pairings.slice(0, roundsPlayed).map((_, index) =>
-    leagueGroups.flatMap(group => group.rounds[index])
-  );
-  const matchesByRound = groupRounds.concat(knockoutStages);
-
-  if (leagueMode === "test") {
-    if (knockoutStages.length >= 3) {
-      matchesByRound.splice(2, 1, ...storyboardSemifinalLegs.map(leg => leg.map(storyboardMatch)));
-    }
-    if (knockoutStages.length === 4) matchesByRound.splice(-1, 0, [storyboardMatch(storyboardThirdPlace)]);
-  }
+  const matchesByRound = playedMatchRounds();
 
   for (const matches of matchesByRound) {
     for (const { home, away, score, winner } of matches) {
@@ -585,8 +608,10 @@ knockoutNext.addEventListener("click", () => {
     } else {
       recordPlayerStats(match);
     }
-    if (leagueMode === "test" && stage === 3) {
-      match.thirdPlace = storyboardMatch(storyboardThirdPlace);
+    if (stage === 3) {
+      match.thirdPlace = leagueMode === "test"
+        ? storyboardMatch(storyboardThirdPlace)
+        : knockoutMatch(...thirdPlacePair(), stage);
       recordPlayerStats(match.thirdPlace);
     }
   });
@@ -608,12 +633,13 @@ knockoutNext.addEventListener("click", () => {
     const finishPoints = [0, 0.5, 1, 2, 3];
     for (const [team, round] of finishes) finishes.set(team, finishPoints[round]);
     finishes.set(final.winner, 4);
-    if (leagueMode === "test") finishes.set(storyboardMatch(storyboardThirdPlace).winner, 2.5);
+    finishes.set(final.thirdPlace.winner, 2.5);
     seasonResults.push({
-      awards: tournamentAwards(playedPlayerRounds().flat()),
+      awards: tournamentAwards(playedMatchRounds().flat()),
       mode: leagueMode,
       champion: final.winner,
       runnerUp: final.winner === final.home ? final.away : final.home,
+      third: final.thirdPlace.winner,
       ranking: calculateTournamentRanking().map(record => record.team),
       finishes
     });

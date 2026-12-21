@@ -362,7 +362,7 @@ function renderSeasonProgress() {
     );
     const details = document.createElement("section");
     const summary = leagueElement("h3", `${index + 1}년차${entry.mode === "test" ? " · test" : ""} · 우승 ${entry.champion}`);
-    const runnerUp = leagueElement("p", `준우승 · ${entry.runnerUp}`, "season-runner-up");
+    const placement = leagueElement("p", `준우승 · ${entry.runnerUp} / 3위 · ${entry.third}`, "season-runner-up");
     const frame = document.createElement("div");
     frame.className = "season-ranking";
     const comparison = index === 0 ? "최초 순위" : "전년 최종";
@@ -376,7 +376,7 @@ function renderSeasonProgress() {
     renderPagedTable(frame, table);
     const awards = document.createElement("details");
     awards.append(leagueElement("summary", "개인상과 베스트 11"), renderAwards(entry.awards));
-    details.append(summary, runnerUp, frame, awards);
+    details.append(summary, placement, frame, awards);
     const item = document.createElement("li");
     item.append(details);
     seasonWinners.append(item);
