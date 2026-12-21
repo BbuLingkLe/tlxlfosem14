@@ -72,8 +72,11 @@ function collectPlayerTotals(matches) {
   for (const { playerStats } of matches) {
     for (const matchRecord of playerStats.performance) {
       const key = playerKey(matchRecord);
-      const { team, name, position, goals, assists, cleanSheets } = matchRecord;
-      const record = players.get(key) ?? { team, name, position, goals: 0, assists: 0, cleanSheets: 0, mvpCount: 0 };
+      const { team, name, position, isSlot, goals, assists, cleanSheets } = matchRecord;
+      const record = players.get(key) ?? {
+        team, name, position, isSlot, played: 0, goals: 0, assists: 0, cleanSheets: 0, mvpCount: 0
+      };
+      record.played++;
       record.goals += goals;
       record.assists += assists;
       record.cleanSheets += cleanSheets;
@@ -84,8 +87,8 @@ function collectPlayerTotals(matches) {
   return players;
 }
 
-function tournamentAwards(matches) {
-  const entries = [...collectPlayerTotals(matches).values()];
+function tournamentAwards(players) {
+  const entries = [...players];
   const impact = player => 3 * player.goals + 2 * player.assists + 1.5 * player.cleanSheets + 3 * player.mvpCount;
   const ordered = entries.sort((a, b) => impact(b) - impact(a) || b.mvpCount - a.mvpCount);
   const leaders = field => {
@@ -210,6 +213,53 @@ function renderPlayerRankings(roundLabel, matchRounds) {
   section.append(tabs, tableBody, pagination);
   showPage();
   document.querySelector("#player-ranking-tables").replaceChildren(section);
+}
+
+function renderSeasonPlayers(players, schools = []) {
+  const section = leagueElement("section", "", "season-player-records");
+  section.setAttribute("aria-label", "시즌 선수 기록");
+  const recorded = players.filter(player => !player.isSlot).sort((a, b) =>
+    (b.goals + b.assists) - (a.goals + a.assists)
+    || b.goals - a.goals
+    || a.name.localeCompare(b.name, "ko")
+    || a.team.localeCompare(b.team, "ko")
+  );
+  const schoolNames = [...new Set([...schools, ...recorded.map(player => player.team)])]
+    .sort((a, b) => a.localeCompare(b, "ko"));
+  const label = leagueElement("label", "학교 ", "season-player-control");
+  const filter = document.createElement("select");
+  const allSchools = leagueElement("option", "전체 학교");
+  allSchools.value = "";
+  filter.append(allSchools);
+  for (const school of schoolNames) filter.append(leagueElement("option", school));
+  label.append(filter);
+  const results = leagueElement("div", "", "season-ranking season-player-table");
+  section.append(label, results);
+
+  function renderPlayers() {
+    const filtered = filter.value ? recorded.filter(player => player.team === filter.value) : recorded;
+    if (!filtered.length) {
+      results.replaceChildren(leagueElement("p", "이름이 등록된 출전 선수가 없어요.", "league-rules"));
+      return;
+    }
+    const table = createRankingTable("시즌 선수 기록", ["포지션", "선수", "경기", "득점", "도움", "MVP"]);
+    const body = table.createTBody();
+    for (const player of filtered) {
+      const row = body.insertRow();
+      if (player.team === coachTeam) row.className = "hanbit";
+      const name = document.createElement("td");
+      name.append(leagueElement("strong", player.name), leagueElement("small", player.team));
+      row.append(
+        leagueElement("td", player.position), name, leagueElement("td", player.played),
+        leagueElement("td", player.goals), leagueElement("td", player.assists), leagueElement("td", player.mvpCount)
+      );
+    }
+    renderPagedTable(results, table);
+  }
+
+  filter.addEventListener("change", renderPlayers);
+  renderPlayers();
+  return section;
 }
 
 function matchPlayerDetails(match, label = "선수 기록") {

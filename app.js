@@ -357,28 +357,8 @@ function renderSeasonProgress() {
   }
   seasonResults.slice(seasonWinners.children.length).forEach(entry => {
     const index = seasonWinners.children.length;
-    const previousRanks = index === 0 ? firstSeasonRanks : new Map(
-      seasonResults[index - 1].ranking.map((team, position) => [team, position + 1])
-    );
-    const details = document.createElement("section");
-    const summary = leagueElement("h3", `${index + 1}년차${entry.mode === "test" ? " · test" : ""} · 우승 ${entry.champion}`);
-    const placement = leagueElement("p", `준우승 · ${entry.runnerUp} / 3위 · ${entry.third}`, "season-runner-up");
-    const frame = document.createElement("div");
-    frame.className = "season-ranking";
-    const comparison = index === 0 ? "최초 순위" : "전년 최종";
-    const table = createRankingTable(`${index + 1}년차 시즌말 랭킹`, ["최종", "학교", comparison, "변화"]);
-    const body = table.createTBody();
-    entry.ranking.forEach((team, position) => {
-      const rank = position + 1;
-      const previous = previousRanks.get(team);
-      appendRankingRow(body, team, [`${rank}위`, team, previous ? `${previous}위` : "미랭크", rankingMovement(previous, rank)]);
-    });
-    renderPagedTable(frame, table);
-    const awards = document.createElement("details");
-    awards.append(leagueElement("summary", "개인상과 베스트 11"), renderAwards(entry.awards));
-    details.append(summary, placement, frame, awards);
     const item = document.createElement("li");
-    item.append(details);
+    item.append(renderSeasonArchive(entry, index));
     seasonWinners.append(item);
     const year = leagueElement("button", `${index + 1}년차`);
     year.type = "button";
@@ -393,6 +373,93 @@ function renderSeasonProgress() {
   selectedHistoryYear = Math.max(0, Math.min(selectedHistoryYear, seasonResults.length - 1));
   renderSeasonYear();
   renderScreens();
+}
+
+function renderSeasonRanking(entry, index) {
+  const previousRanks = index === 0 ? firstSeasonRanks : new Map(
+    seasonResults[index - 1].ranking.map((team, position) => [team, position + 1])
+  );
+  const frame = document.createElement("div");
+  frame.className = "season-ranking";
+  const comparison = index === 0 ? "최초 순위" : "전년 최종";
+  const table = createRankingTable(`${index + 1}년차 시즌말 랭킹`, ["최종", "학교", comparison, "변화"]);
+  const body = table.createTBody();
+  entry.ranking.forEach((team, position) => {
+    const rank = position + 1;
+    const previous = previousRanks.get(team);
+    appendRankingRow(body, team, [`${rank}위`, team, previous ? `${previous}위` : "미랭크", rankingMovement(previous, rank)]);
+  });
+  renderPagedTable(frame, table);
+  return frame;
+}
+
+function renderSeasonPlacements(entry) {
+  const frame = document.createElement("div");
+  frame.className = "season-ranking";
+  const labels = new Map([[4, "우승"], [3, "준우승"], [2.5, "3위"], [2, "4강"], [1, "8강"], [0.5, "16강"], [0, "조별리그"]]);
+  const records = new Map(entry.ranking.map(team => [team, [0, 0, 0]]));
+  for (const { matches } of entry.matchRounds) {
+    for (const { home, away, score } of matches) {
+      const [homeGoals, awayGoals] = score;
+      const homeOutcome = homeGoals > awayGoals ? 0 : homeGoals < awayGoals ? 2 : 1;
+      records.get(home)[homeOutcome]++;
+      records.get(away)[2 - homeOutcome]++;
+    }
+  }
+  const table = createRankingTable("대회 최종 순위", ["순위", "학교", "대회 성적", "승·무·패"]);
+  const body = table.createTBody();
+  const teams = [...entry.ranking].sort((a, b) => entry.finishes.get(b) - entry.finishes.get(a));
+  let place = 1;
+  teams.forEach((team, index) => {
+    const finish = entry.finishes.get(team);
+    if (index > 0 && finish !== entry.finishes.get(teams[index - 1])) place = index + 1;
+    const unresolved = entry.mode === "test" && finish === 2;
+    const outcome = finish === 2 && !unresolved ? "3·4위전 패" : labels.get(finish);
+    appendRankingRow(body, team, [unresolved ? "—" : `${place}위`, team, outcome, records.get(team).join("–")]);
+  });
+  renderPagedTable(frame, table);
+  const note = entry.mode === "test"
+    ? "원작 결승과 3·4위전에 같은 팀이 기록되어 4위는 미확정으로 표시해요. 승·무·패는 경기 스코어 기준이에요."
+    : "같은 단계에서 탈락한 팀은 공동 순위예요. 승·무·패는 경기 스코어 기준이에요.";
+  frame.append(leagueElement("p", note, "league-rules"));
+  return frame;
+}
+
+function renderSeasonArchive(entry, index) {
+  const archive = document.createElement("section");
+  const title = leagueElement("h3", `${index + 1}년차${entry.mode === "test" ? " · test" : ""} · 우승 ${entry.champion}`);
+  const placement = leagueElement("p", `준우승 · ${entry.runnerUp} / 3위 · ${entry.third}`, "season-runner-up");
+  const options = document.createElement("div");
+  options.className = "touch-options archive-options";
+  options.setAttribute("role", "group");
+  options.setAttribute("aria-label", "시즌 기록 보기");
+  const views = [
+    ["시즌말 랭킹", () => renderSeasonRanking(entry, index)],
+    ["대회 순위", () => renderSeasonPlacements(entry)],
+    ["경기 기록", () => renderSeasonMatches(entry.matchRounds)],
+    ["선수 기록", () => renderSeasonPlayers(entry.players, entry.ranking)],
+    ["개인상", () => renderAwards(entry.awards)]
+  ].map(([label, build], viewIndex) => {
+    const button = leagueElement("button", label);
+    button.type = "button";
+    const panel = document.createElement("div");
+    panel.id = `season-${index + 1}-view-${viewIndex + 1}`;
+    button.setAttribute("aria-controls", panel.id);
+    options.append(button);
+    return { button, panel, build };
+  });
+  function select(active) {
+    for (const view of views) {
+      const selected = view === active;
+      view.button.setAttribute("aria-pressed", String(selected));
+      view.panel.hidden = !selected;
+      if (selected && !view.panel.firstChild) view.panel.append(view.build());
+    }
+  }
+  for (const view of views) view.button.addEventListener("click", () => select(view));
+  archive.append(title, placement, options, ...views.map(view => view.panel));
+  select(views[0]);
+  return archive;
 }
 
 function renderSeasonYear() {

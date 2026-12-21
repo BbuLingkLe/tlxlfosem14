@@ -185,3 +185,12 @@ summary span { float: right; color: var(--muted); font-weight: 500; }
 @media (max-width: 740px) {
   #draw-preview-teams { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.archive-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(77px, 1fr)); }
+.archive-options button { padding-inline: 3px; }
+.archive-match-note { grid-column: 1 / -1; color: var(--muted); text-align: left; }
+.season-match-archive .league-schedule li + li { border-top: 1px solid var(--line); }
+.season-match-archive select { margin-inline-start: 5px; }
+.season-player-control { display: block; margin-bottom: 10px; font-size: 13px; }
+.season-player-control select { max-width: 80%; color: var(--text); background: var(--page); border: 1px solid var(--line); border-radius: 6px; padding: 7px; font: inherit; }
+.season-player-table small { display: block; color: var(--muted); }

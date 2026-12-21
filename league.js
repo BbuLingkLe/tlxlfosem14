@@ -554,7 +554,7 @@ function startLeague(mode) {
   leagueGroups = [...letters].map((letter, index) => {
     const teams = leagueMode !== "draw" ? [...original[index]] : draws.map(pot => pot[index]);
     const rounds = pairings.map(round => round.map(([home, away]) => ({
-      home: teams[home], away: teams[away], score: null
+      home: teams[home], away: teams[away], score: null, archiveLabel: `${letter}조`
     })));
     const lotOrder = new Map(shuffled(teams).map((team, index) => [team, index]));
     const group = { letter, teams, rounds, lotOrder };
@@ -603,7 +603,9 @@ knockoutNext.addEventListener("click", () => {
     : nextKnockoutPairs(stage).map(([home, away]) => knockoutMatch(home, away, stage));
   matches.forEach((match, index) => {
     if (leagueMode === "test" && stage === 2) {
-      match.legs = storyboardSemifinalLegs.map(leg => storyboardMatch(leg[index]));
+      match.legs = storyboardSemifinalLegs.map((leg, legIndex) => ({
+        ...storyboardMatch(leg[index]), archiveLabel: `4강 ${legIndex + 1}차전`
+      }));
       match.legs.forEach(recordPlayerStats);
     } else {
       recordPlayerStats(match);
@@ -612,6 +614,8 @@ knockoutNext.addEventListener("click", () => {
       match.thirdPlace = leagueMode === "test"
         ? storyboardMatch(storyboardThirdPlace)
         : knockoutMatch(...thirdPlacePair(), stage);
+      match.archiveLabel = "결승";
+      match.thirdPlace.archiveLabel = "3·4위전";
       recordPlayerStats(match.thirdPlace);
     }
   });
@@ -634,8 +638,13 @@ knockoutNext.addEventListener("click", () => {
     for (const [team, round] of finishes) finishes.set(team, finishPoints[round]);
     finishes.set(final.winner, 4);
     finishes.set(final.thirdPlace.winner, 2.5);
+    const rounds = playedMatchRounds();
+    const players = [...collectPlayerTotals(rounds.flat()).values()];
+    const labels = ["조별 1라운드", "조별 2라운드", "조별 3라운드", "16강", "8강", "4강", "결승·3·4위전"];
     seasonResults.push({
-      awards: tournamentAwards(playedMatchRounds().flat()),
+      awards: tournamentAwards(players),
+      players,
+      matchRounds: rounds.map((matches, index) => ({ label: labels[index], matches })),
       mode: leagueMode,
       champion: final.winner,
       runnerUp: final.winner === final.home ? final.away : final.home,
