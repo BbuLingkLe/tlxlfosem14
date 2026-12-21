@@ -25,11 +25,11 @@ const knockoutStrengths = new Map([
 ]);
 // Match-strength bonuses calibrated against full randomized tournaments, not per-match title odds.
 const drawKnockoutBonuses = new Map([
-  [hyesin, 2.91],
-  ["경기 혜강공고", 1.74],
-  ["서울 중앙고", 0.87],
-  ["서울 한빛고", 1.22],
-  ["서울 태양고", 1.84]
+  [hyesin, 2.27],
+  ["경기 혜강공고", 1.58],
+  ["서울 중앙고", 0.45],
+  ["서울 한빛고", 0.95],
+  ["서울 태양고", 1.14]
 ]);
 // Verified standout players in the current tournament rosters.
 const standoutPlayers = new Map([
