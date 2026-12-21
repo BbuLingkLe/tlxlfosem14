@@ -23,14 +23,22 @@ const knockoutStrengths = new Map([
   ["서울 삼성공고", 0.22],
   ["서울 한빛고", 0.17]
 ]);
-// Match-strength bonuses calibrated against full randomized tournaments, not per-match title odds.
-const drawKnockoutBonuses = new Map([
-  [hyesin, 2.27],
-  ["경기 혜강공고", 1.58],
-  ["서울 중앙고", 0.45],
-  ["서울 한빛고", 0.95],
-  ["서울 태양고", 1.14]
+// Calibrated separately for semifinal appearances and tournament titles.
+const drawEarlyRoundsBonuses = new Map([
+  [hyesin, 9.14],
+  ["경기 혜강공고", 7.89],
+  ["서울 중앙고", 6.35],
+  ["서울 한빛고", 7.26],
+  ["서울 태양고", 5.14]
 ]);
+const drawFinalRoundsBonuses = new Map([
+  [hyesin, 1.09],
+  ["경기 혜강공고", 0.10],
+  ["서울 중앙고", -0.89],
+  ["서울 한빛고", -0.12],
+  ["서울 태양고", -0.23]
+]);
+const drawGroupFavoriteBonus = 0.34;
 // Verified standout players in the current tournament rosters.
 const standoutPlayers = new Map([
   ["서울 중앙고", ["문재혁", "차이현", "류시온"]],
@@ -91,17 +99,18 @@ function knockoutStrength(team) {
   return topTenBonus + (knockoutStrengths.get(team) ?? 0);
 }
 
-function drawKnockoutRating(team) {
+function drawKnockoutRating(team, bonuses) {
   const currentStrength = (standoutPlayers.get(team)?.length ?? 0) * 0.03
     + 0.0025 * previousSeasonStrength(team)
     + schoolPrestige(team)
     + knockoutStrength(team);
-  return 4 * currentStrength + (drawKnockoutBonuses.get(team) ?? 0);
+  return 4 * currentStrength + (bonuses.get(team) ?? 0);
 }
 
 function teamWinChance(home, away, stage) {
   if (leagueMode === "draw" && stage !== undefined) {
-    const difference = drawKnockoutRating(away) - drawKnockoutRating(home);
+    const bonuses = stage < 2 ? drawEarlyRoundsBonuses : drawFinalRoundsBonuses;
+    const difference = drawKnockoutRating(away, bonuses) - drawKnockoutRating(home, bonuses);
     return 1 / (1 + Math.exp(difference));
   }
   if (home === hyesin || away === hyesin) {
@@ -119,7 +128,9 @@ function teamWinChance(home, away, stage) {
   const rankBonus = 0.0025 * (previousSeasonStrength(home) - previousSeasonStrength(away));
   const prestigeBonus = schoolPrestige(home) - schoolPrestige(away);
   const knockoutBonus = stage === undefined ? 0 : knockoutStrength(home) - knockoutStrength(away);
-  const chance = 0.5 + playerBonus + rankBonus + prestigeBonus + knockoutBonus;
+  const favoriteDifference = Number(drawEarlyRoundsBonuses.has(home)) - Number(drawEarlyRoundsBonuses.has(away));
+  const groupBonus = leagueMode === "draw" && stage === undefined ? drawGroupFavoriteBonus * favoriteDifference : 0;
+  const chance = 0.5 + playerBonus + rankBonus + prestigeBonus + knockoutBonus + groupBonus;
   return Math.max(0.1, Math.min(0.9, chance));
 }
 
