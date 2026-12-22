@@ -16,7 +16,9 @@ function playerAbility(player) {
 
 function selectLineup(team) {
   const roster = recordedRosters[team] ?? {};
-  return Object.entries(formation).flatMap(([position, count]) => {
+  const starters = [];
+  const bench = [];
+  for (const [position, count] of Object.entries(formation)) {
     const names = roster[position] ?? [];
     const players = names.map(name => {
       // 문보민의 하늘색 등급은 혜신외고 이적 후 명단에 해당한다.
@@ -26,11 +28,27 @@ function selectLineup(team) {
     });
     const ordered = shuffled(players).sort((a, b) => playerAbility(b) - playerAbility(a));
     for (let index = names.length; index < count; index++) {
-      ordered.push({
-        team, name: `${positionNames[position]} ${index + 1}`, position, isSlot: true
-      });
+      ordered.push({ team, name: `${positionNames[position]} ${index + 1}`, position, isSlot: true });
     }
-    return ordered.slice(0, count);
+    starters.push(...ordered.slice(0, count));
+    bench.push(...ordered.slice(count));
+  }
+
+  const available = shuffled(bench.filter(player => player.position !== "GK"));
+  const count = available.length ? 1 + Math.floor(Math.random() * Math.min(available.length, 3)) : 0;
+  const replaceable = count ? shuffled(starters) : [];
+  const substitutions = available.slice(0, count).map(incoming => {
+    const index = replaceable.findIndex(player => player.position === incoming.position);
+    const [outgoing] = replaceable.splice(index, 1);
+    return { minute: 60 + Math.floor(Math.random() * 25), outgoing, incoming };
+  }).sort((a, b) => a.minute - b.minute);
+  return { team, starters, substitutions };
+}
+
+function playersAtMinute(lineup, minute) {
+  return lineup.starters.map(player => {
+    const substitution = lineup.substitutions.find(change => change.outgoing === player);
+    return substitution && minute >= substitution.minute ? substitution.incoming : player;
   });
 }
 
@@ -51,33 +69,39 @@ function recordPlayerStats(match) {
   if (match.playerStats) return;
   const lineups = [selectLineup(match.home), selectLineup(match.away)];
   const events = [];
-  const performance = lineups.flat().map(player => ({
-    ...player, goals: 0, assists: 0, cleanSheets: 0,
-    impact: Math.random() * 1.5 + ((player.storyAbility ?? 40) - 40) / 20
-  }));
+  const performance = lineups.flatMap((lineup, side) => {
+    const starters = lineup.starters.map(player => {
+      const change = lineup.substitutions.find(substitution => substitution.outgoing === player);
+      return { player, minutesPlayed: change?.minute ?? 90 };
+    });
+    const replacements = lineup.substitutions.map(({ incoming, minute }) => ({
+      player: incoming, minutesPlayed: 90 - minute
+    }));
+    return starters.concat(replacements).map(({ player, minutesPlayed }) => {
+      const defender = player.position === "GK" || player.position === "DF";
+      const cleanSheets = Number(defender && minutesPlayed >= 60 && match.score[1 - side] === 0);
+      const abilityImpact = Math.random() * 1.5 + ((player.storyAbility ?? 40) - 40) / 20;
+      const impact = abilityImpact * minutesPlayed / 90 + 1.5 * cleanSheets;
+      return { ...player, minutesPlayed, goals: 0, assists: 0, cleanSheets, impact };
+    });
+  });
   const entries = new Map(performance.map(record => [playerKey(record), record]));
   lineups.forEach((lineup, side) => {
-    const conceded = match.score[1 - side];
-    for (const player of lineup) {
-      const record = entries.get(playerKey(player));
-      if (player.position === "GK" || player.position === "DF") {
-        record.cleanSheets = Number(conceded === 0);
-        record.impact += 1.5 * record.cleanSheets;
-      }
-    }
     for (let index = 0; index < match.score[side]; index++) {
-      const scorer = pickPlayer(lineup, scoringWeights);
+      const minute = 1 + Math.floor(Math.random() * 90);
+      const active = playersAtMinute(lineup, minute);
+      const scorer = pickPlayer(active, scoringWeights);
       const assistant = Math.random() < 0.75
-        ? pickPlayer(lineup.filter(player => player !== scorer), assistWeights)
+        ? pickPlayer(active.filter(player => player !== scorer), assistWeights)
         : null;
-      events.push({ minute: 1 + Math.floor(Math.random() * 90), scorer, assistant });
+      events.push({ minute, scorer, assistant });
       if (!scorer.isSlot) entries.get(playerKey(scorer)).goals++;
       if (assistant && !assistant.isSlot) entries.get(playerKey(assistant)).assists++;
     }
   });
   for (const record of performance) record.impact += 3 * record.goals + 2 * record.assists;
   const mvp = [...performance].sort((a, b) => b.impact - a.impact)[0];
-  match.playerStats = { events: events.sort((a, b) => a.minute - b.minute), performance, mvp };
+  match.playerStats = { events: events.sort((a, b) => a.minute - b.minute), lineups, performance, mvp };
 }
 
 function playerKey(player) {
@@ -286,7 +310,7 @@ function renderSeasonPlayers(players, schools = []) {
 function matchPlayerDetails(match, label = "선수 기록") {
   const details = document.createElement("details");
   details.className = "match-player-details";
-  const { events, mvp } = match.playerStats;
+  const { events, lineups, mvp } = match.playerStats;
   details.append(
     leagueElement("summary", label),
     leagueElement("p", `최우수 선수 · ${mvp.name} (${mvp.team})`)
@@ -299,17 +323,21 @@ function matchPlayerDetails(match, label = "선수 기록") {
 
   const lineup = document.createElement("details");
   lineup.className = "match-lineup";
-  lineup.append(leagueElement("summary", "선발 명단 · 4-3-3"));
+  lineup.append(leagueElement("summary", "선발·교체 명단 · 4-3-3"));
   const lineupTeams = document.createElement("div");
   lineupTeams.className = "lineup-teams";
-  for (const team of [match.home, match.away]) {
+  for (const { team, starters, substitutions } of lineups) {
     const column = document.createElement("div");
-    column.append(leagueElement("strong", team));
-    const players = match.playerStats.performance.filter(player => player.team === team);
+    column.append(leagueElement("strong", team), leagueElement("p", "선발", "lineup-label"));
     for (const position of Object.keys(formation)) {
-      const names = players.filter(player => player.position === position)
-        .map(player => player.storyAbility ? `${player.name} (${player.storyAbility})` : player.name).join(", ");
+      const names = starters.filter(player => player.position === position)
+        .map(player => player.storyAbility ? `${player.name} (능력치 ${player.storyAbility})` : player.name).join(", ");
       column.append(leagueElement("p", `${positionNames[position]} · ${names}`));
+    }
+    column.append(leagueElement("p", "교체 기록", "lineup-label"));
+    if (!substitutions.length) column.append(leagueElement("p", "교체 없음"));
+    for (const { minute, outgoing, incoming } of substitutions) {
+      column.append(leagueElement("p", `${minute}분 · ${outgoing.name} 나감 → ${incoming.name} 투입`));
     }
     lineupTeams.append(column);
   }

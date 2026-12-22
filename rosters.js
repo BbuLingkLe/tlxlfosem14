@@ -172,6 +172,7 @@ const recordedRosters = {
     "MF": [
       "서유겸",
       "신동윤",
+      "박석",
       "유준희"
     ],
     "FW": [
