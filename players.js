@@ -2,19 +2,32 @@ const formation = { GK: 1, DF: 4, MF: 3, FW: 3 };
 const positionNames = { GK: "골키퍼", DF: "수비수", MF: "미드필더", FW: "공격수" };
 const scoringWeights = { GK: 0, DF: 1, MF: 3, FW: 7 };
 const assistWeights = { GK: 0, DF: 2, MF: 7, FW: 4 };
-const hyesinStandouts = new Set(["조현우", "조유찬", "윤도영", "이승준", "눈보라", "유담혜", "문보민", "이강지", "성유빈", "송해인", "송해강"]);
+const storyPlayerAbilities = new Map([
+  [100, ["조현우"]],
+  [85, ["조유찬"]],
+  [75, ["이승준", "함승민", "눈보라", "문재혁", "유담혜", "최하루", "문보민", "이강지", "성유빈"]],
+  [68, ["김성우"]],
+  [60, ["송해인", "송해강", "윤도영", "차이현", "류시온", "권이안"]]
+].flatMap(([ability, names]) => names.map(name => [name, ability])));
+
+function playerAbility(player) {
+  return player.storyAbility ?? (standoutPlayers.get(player.team)?.includes(player.name) ? 50 : 40);
+}
 
 function selectLineup(team) {
   const roster = recordedRosters[team] ?? {};
   return Object.entries(formation).flatMap(([position, count]) => {
     const names = roster[position] ?? [];
-    const players = names.map(name => ({
-      team, name, position, star: standoutPlayers.get(team)?.includes(name) || (team === hyesin && hyesinStandouts.has(name))
-    }));
-    const ordered = shuffled(players).sort((a, b) => Number(Boolean(b.star)) - Number(Boolean(a.star)));
+    const players = names.map(name => {
+      // 문보민의 하늘색 등급은 혜신외고 이적 후 명단에 해당한다.
+      const beforeTransfer = name === "문보민" && team === "경남 부산고";
+      const storyAbility = beforeTransfer ? undefined : storyPlayerAbilities.get(name);
+      return { team, name, position, storyAbility };
+    });
+    const ordered = shuffled(players).sort((a, b) => playerAbility(b) - playerAbility(a));
     for (let index = names.length; index < count; index++) {
       ordered.push({
-        team, name: `${positionNames[position]} ${index + 1}`, position, star: false, isSlot: true
+        team, name: `${positionNames[position]} ${index + 1}`, position, isSlot: true
       });
     }
     return ordered.slice(0, count);
@@ -22,7 +35,10 @@ function selectLineup(team) {
 }
 
 function pickPlayer(players, weights) {
-  const chances = players.map(player => weights[player.position] * (player.star ? 1.8 : 1));
+  const chances = players.map(player => {
+    const abilityWeight = 2 ** ((playerAbility(player) - 40) / 12);
+    return weights[player.position] * abilityWeight;
+  });
   let roll = Math.random() * chances.reduce((total, chance) => total + chance, 0);
   for (const [index, chance] of chances.entries()) {
     roll -= chance;
@@ -36,7 +52,8 @@ function recordPlayerStats(match) {
   const lineups = [selectLineup(match.home), selectLineup(match.away)];
   const events = [];
   const performance = lineups.flat().map(player => ({
-    ...player, goals: 0, assists: 0, cleanSheets: 0, impact: Math.random() * 1.5
+    ...player, goals: 0, assists: 0, cleanSheets: 0,
+    impact: Math.random() * 1.5 + ((player.storyAbility ?? 40) - 40) / 20
   }));
   const entries = new Map(performance.map(record => [playerKey(record), record]));
   lineups.forEach((lineup, side) => {
@@ -72,9 +89,9 @@ function collectPlayerTotals(matches) {
   for (const { playerStats } of matches) {
     for (const matchRecord of playerStats.performance) {
       const key = playerKey(matchRecord);
-      const { team, name, position, isSlot, goals, assists, cleanSheets } = matchRecord;
+      const { team, name, position, isSlot, storyAbility, goals, assists, cleanSheets } = matchRecord;
       const record = players.get(key) ?? {
-        team, name, position, isSlot, played: 0, goals: 0, assists: 0, cleanSheets: 0, mvpCount: 0
+        team, name, position, isSlot, storyAbility, played: 0, goals: 0, assists: 0, cleanSheets: 0, mvpCount: 0
       };
       record.played++;
       record.goals += goals;
@@ -248,7 +265,8 @@ function renderSeasonPlayers(players, schools = []) {
       const row = body.insertRow();
       if (player.team === coachTeam) row.className = "hanbit";
       const name = document.createElement("td");
-      name.append(leagueElement("strong", player.name), leagueElement("small", player.team));
+      const school = player.storyAbility ? `${player.team} · 능력치 ${player.storyAbility}` : player.team;
+      name.append(leagueElement("strong", player.name), leagueElement("small", school));
       row.append(
         leagueElement("td", player.position), name, leagueElement("td", player.played),
         leagueElement("td", player.goals), leagueElement("td", player.assists), leagueElement("td", player.mvpCount)
@@ -286,7 +304,8 @@ function matchPlayerDetails(match, label = "선수 기록") {
     column.append(leagueElement("strong", team));
     const players = match.playerStats.performance.filter(player => player.team === team);
     for (const position of Object.keys(formation)) {
-      const names = players.filter(player => player.position === position).map(player => player.name).join(", ");
+      const names = players.filter(player => player.position === position)
+        .map(player => player.storyAbility ? `${player.name} (${player.storyAbility})` : player.name).join(", ");
       column.append(leagueElement("p", `${positionNames[position]} · ${names}`));
     }
     lineupTeams.append(column);
