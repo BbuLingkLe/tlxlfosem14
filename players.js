@@ -330,8 +330,10 @@ function matchPlayerDetails(match, label = "선수 기록") {
     const column = document.createElement("div");
     column.append(leagueElement("strong", team), leagueElement("p", "선발", "lineup-label"));
     for (const position of Object.keys(formation)) {
-      const names = starters.filter(player => player.position === position)
-        .map(player => player.storyAbility ? `${player.name} (능력치 ${player.storyAbility})` : player.name).join(", ");
+      const names = starters.filter(player => player.position === position).map(player => {
+        const change = substitutions.find(substitution => substitution.outgoing === player);
+        return change ? `${player.name} (${change.minute}분 교체 → ${change.incoming.name})` : player.name;
+      }).join(", ");
       column.append(leagueElement("p", `${positionNames[position]} · ${names}`));
     }
     column.append(leagueElement("p", "교체 기록", "lineup-label"));
