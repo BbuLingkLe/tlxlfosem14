@@ -123,15 +123,16 @@ function tournamentAwards(players) {
 
 const playerRankingViews = [
   { field: "goals", label: "득점", title: "득점 순위" },
-  { field: "assists", label: "도움", title: "도움 순위" }
+  { field: "assists", label: "도움", title: "도움 순위" },
+  { field: "mvpCount", label: "MVP", title: "경기 MVP 순위" }
 ];
 const playerRankingPageSize = 6;
-const playerRankingPages = { goals: 0, assists: 0 };
+const playerRankingPages = Object.fromEntries(playerRankingViews.map(({ field }) => [field, 0]));
 let activePlayerRanking = "goals";
 
 function rankedPlayers(totals, field) {
   const leaders = [...totals.values()]
-    .filter(player => player[field] > 0)
+    .filter(player => !player.isSlot && player[field] > 0)
     .sort((a, b) => b[field] - a[field] || a.name.localeCompare(b.name, "ko") || a.team.localeCompare(b.team, "ko"));
   let rank = 1;
   return leaders.map((player, index) => {
@@ -148,7 +149,7 @@ function playerRankingTable(title, field, entries, latest) {
     return frame;
   }
 
-  const table = createRankingTable(title, ["순위", "선수", "누적", "이번 라운드"]);
+  const table = createRankingTable(title, ["순위", "선수", "경기", "누적", "이번 라운드"]);
   const body = table.createTBody();
   for (const { player, rank } of entries) {
     const change = latest.get(playerKey(player))?.[field] ?? 0;
@@ -158,7 +159,10 @@ function playerRankingTable(title, field, entries, latest) {
     name.append(leagueElement("strong", player.name), leagueElement("small", player.team));
     const recent = leagueElement("td", change > 0 ? `+${change}` : "–");
     if (change) recent.className = "player-ranking-gain";
-    row.append(leagueElement("td", `${rank}위`), name, leagueElement("td", player[field]), recent);
+    row.append(
+      leagueElement("td", `${rank}위`), name, leagueElement("td", player.played),
+      leagueElement("td", player[field]), recent
+    );
   }
   frame.append(table);
   return frame;
@@ -168,8 +172,7 @@ function renderPlayerRankings(roundLabel, matchRounds) {
   document.querySelector("#player-ranking-update").textContent = roundLabel;
   if (matchRounds.length === 0) {
     activePlayerRanking = "goals";
-    playerRankingPages.goals = 0;
-    playerRankingPages.assists = 0;
+    for (const { field } of playerRankingViews) playerRankingPages[field] = 0;
   }
   const totals = collectPlayerTotals(matchRounds.flat());
   const latest = collectPlayerTotals(matchRounds.at(-1) ?? []);
