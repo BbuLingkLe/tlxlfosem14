@@ -378,7 +378,6 @@ function renderKnockout(leagueComplete) {
     return column;
   }));
   if (view === 3 && stage >= 3) knockoutResults.append(renderThirdPlace(complete));
-  knockoutResults.classList.toggle("final-view", view === 3);
 }
 
 function playedMatchRounds() {

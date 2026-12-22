@@ -108,8 +108,7 @@ summary span { float: right; color: var(--muted); font-weight: 500; }
 #knockout-rounds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin: 12px 0; }
 #knockout-rounds button { padding: 7px 4px; }
 #knockout-rounds button[aria-pressed=true] { border-color: var(--lime); color: var(--lime); background: #293d27; }
-#knockout-results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-#knockout-results.final-view { grid-template-columns: minmax(0, 340px); }
+#knockout-results { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .bracket-matches { display: grid; gap: 5px; }
 .bracket-matches li { border: 1px solid var(--line); border-radius: 7px; padding: 4px 7px; }
 .match-label { display: block; color: var(--muted); font-size: 10px; }
