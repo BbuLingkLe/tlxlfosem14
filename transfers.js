@@ -70,16 +70,17 @@ function renderTransfers() {
     option.value = value;
     return option;
   };
-  for (const [input, id, label] of [
+  for (const [input, id, labelText] of [
     [source, "transfer-source", "보내는 학교"],
     [player, "transfer-player", "선수"],
     [target, "transfer-target", "받는 학교"]
   ]) {
     input.id = id;
     input.required = true;
-    const field = leagueElement("label", label, "transfer-field");
-    field.htmlFor = id;
-    field.append(input);
+    const field = leagueElement("div", "", "transfer-field");
+    const label = leagueElement("label", labelText);
+    label.htmlFor = id;
+    field.append(label, input);
     form.append(field);
   }
   source.append(...teams.map(team => makeOption(team)));
