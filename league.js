@@ -29,7 +29,7 @@ const drawEarlyRoundsBonuses = new Map([
   ["서울 태양고", 5.14]
 ]);
 const drawFinalRoundsBonuses = new Map([
-  [hyesin, 1.09],
+  [hyesin, 1.20],
   ["경기 혜강공고", 0.10],
   ["서울 중앙고", -0.89],
   ["서울 한빛고", -0.12],
@@ -82,7 +82,8 @@ function previousSeasonStrength(team) {
 function schoolPrestige(team) {
   const foundingRank = firstSeasonRanks.get(team) ?? 25;
   const historicalStanding = (25 - foundingRank) / 24;
-  const previousSeasons = progress.seasonResults.slice(0, progress.season - 1).slice(-4);
+  const lastCompleted = progress.season - 1;
+  const previousSeasons = progress.seasonResults.slice(Math.max(0, lastCompleted - 4), lastCompleted);
   const tournamentRecord = previousSeasons.reduce((total, result) => total + (result.finishes.get(team) ?? 0), 0);
   return 0.04 * historicalStanding + 0.04 * tournamentRecord / (4 * Math.max(1, previousSeasons.length));
 }
@@ -134,9 +135,39 @@ function teamWinChance(home, away, stage) {
   return limitWinChance(0.5 + playerBonus + rankBonus + prestigeBonus + knockoutBonus + groupBonus + transferBonus);
 }
 
-function scoreForWinner(homeWins, allowDraw) {
-  const first = goals(1.45);
-  const second = goals(1.45);
+function lineupPositionAbility(team, position) {
+  const count = formation[position];
+  const best = getPositionPlayers(team, position).map(playerAbility).sort((a, b) => b - a).slice(0, count);
+  // Unfilled places use the same 40 ability as the position names in the lineup.
+  return 40 + best.reduce((total, ability) => total + ability - 40, 0) / count;
+}
+
+function lineupScoringRatings(team) {
+  return {
+    attack: 0.65 * lineupPositionAbility(team, "FW") + 0.35 * lineupPositionAbility(team, "MF"),
+    defense: 0.8 * lineupPositionAbility(team, "DF") + 0.2 * lineupPositionAbility(team, "GK")
+  };
+}
+
+function matchScoringRates(home, away) {
+  const homeRatings = lineupScoringRatings(home);
+  const awayRatings = lineupScoringRatings(away);
+  function expectedGoals(attack, opponentDefense) {
+    const attackingBonus = 0.12 * Math.max(0, attack - 45);
+    const defendingPenalty = 0.04 * Math.max(0, opponentDefense - 45);
+    return Math.max(0.6, 1.45 + attackingBonus - defendingPenalty);
+  }
+  return [
+    expectedGoals(homeRatings.attack, awayRatings.defense),
+    expectedGoals(awayRatings.attack, homeRatings.defense)
+  ];
+}
+
+function scoreForWinner(rates, homeWins, allowDraw) {
+  const [winnerRate, loserRate] = homeWins ? rates : [rates[1], rates[0]];
+  const first = goals(winnerRate);
+  // An upset should not give the weaker attack the stronger team's scoring rate.
+  const second = goals(Math.min(winnerRate, loserRate));
   const low = Math.min(first, second);
   const high = Math.max(first, second, allowDraw ? low : low + 1);
   return homeWins ? [high, low] : [low, high];
@@ -153,11 +184,12 @@ function playMatch(match) {
   }
 
   const roll = Math.random();
+  const rates = matchScoringRates(match.home, match.away);
   if (roll >= homeWin && roll < homeWin + drawChance) {
-    const tiedGoals = goals(1.45);
+    const tiedGoals = goals(Math.min(...rates));
     match.score = [tiedGoals, tiedGoals];
   } else {
-    match.score = scoreForWinner(roll < homeWin, false);
+    match.score = scoreForWinner(rates, roll < homeWin, false);
   }
 }
 
@@ -219,7 +251,7 @@ function planStoryboardMatches(group, qualifiers) {
   for (const match of matches) {
     const homeQualifies = qualified.has(match.home);
     if (homeQualifies !== qualified.has(match.away)) {
-      match.score = scoreForWinner(homeQualifies, false);
+      match.score = scoreForWinner(matchScoringRates(match.home, match.away), homeQualifies, false);
     }
   }
   return rounds;
@@ -236,7 +268,7 @@ function knockoutMatch(home, away, stage) {
   const homeWins = Math.random() < teamWinChance(home, away, stage);
   return {
     home, away,
-    score: scoreForWinner(homeWins, true),
+    score: scoreForWinner(matchScoringRates(home, away), homeWins, true),
     winner: homeWins ? home : away
   };
 }
@@ -671,7 +703,7 @@ knockoutNext.addEventListener("click", () => {
       finishes
     };
     progress.seasonResults.push(result);
-    if (gameMode === "transfer" && progress.season < maxSeasons) {
+    if (gameMode === "transfer") {
       result.transfers = planTransferWindow(result);
     }
     progress.selectedHistoryYear = progress.seasonResults.length - 1;

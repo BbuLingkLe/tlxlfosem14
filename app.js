@@ -2,7 +2,6 @@ const letters = "ABCDEFGH";
 const coachTeam = "서울 한빛고";
 const firstSeasonRanks = new Map(pots.slice(0, 3).flat().map((team, index) => [team, index + 1]));
 const allTeams = pots.flat();
-const maxSeasons = 10;
 const gameModeLabels = { normal: "일반 모드", transfer: "이적 모드" };
 const games = new Map();
 let gameMode = null;
@@ -41,6 +40,7 @@ const seasonEndActions = document.querySelector("#season-end-actions");
 const openTransferWindow = document.querySelector("#open-transfer-window");
 const transferNextAction = document.querySelector("#transfer-next-action");
 const seasonWinners = document.querySelector("#season-winners");
+let renderedSeasonResult;
 const championsTable = document.querySelector("#champions-table");
 const championsResults = document.querySelector("#champions-results");
 const championsEmpty = document.querySelector("#champions-empty");
@@ -88,9 +88,7 @@ function selectGameMode(mode) {
   gameModes.hidden = true;
   sectionNav.hidden = gameModeBar.hidden = false;
 
-  // These views share the page, so rebuild them from the selected game's data.
-  seasonWinners.replaceChildren();
-  seasonYears.replaceChildren();
+  // Refresh the shared awards panel from the selected game's data.
   delete seasonAwards.dataset.season;
   leagueQualified.open = false;
   seasonEnd.querySelector("details").open = false;
@@ -132,6 +130,8 @@ function showScreen(name) {
   progress.activeScreen = name;
   renderScreens();
   if (progress.activeScreen === "transfers") renderTransfers();
+  if (progress.activeScreen === "history") renderSeasonHistory();
+  if (progress.activeScreen === "champions") renderChampions();
   const screen = screens.find(screen => screen.dataset.screen === progress.activeScreen);
   window.scrollTo(0, 0);
   document.getElementById(screen.getAttribute("aria-labelledby") ?? "group-title").focus({ preventScroll: true });
@@ -278,7 +278,7 @@ function render() {
   const isComplete = progress.draws.length === progress.seasonPots.length;
   const started = progress.leagueGroups.length > 0;
   const fixedGroups = progress.groupView !== "draw";
-  seasonLabel.textContent = `${progress.season}년차 / ${maxSeasons}년`;
+  seasonLabel.textContent = `${progress.season}년차`;
   canon.hidden = progress.season !== 1;
   storyboard.hidden = progress.season !== 1;
 
@@ -419,32 +419,12 @@ function renderSeasonProgress() {
   transferNextAction.hidden = !hasTransferWindow;
   const nextAction = hasTransferWindow ? transferNextAction : seasonEndActions;
   if (seasonNext.parentElement !== nextAction) nextAction.append(seasonNext);
-  seasonNext.hidden = !result || progress.season === maxSeasons;
+  seasonNext.hidden = !result;
   seasonNext.textContent = `${progress.season + 1}년차 시작 →`;
   seasonEnding.textContent = result
-    ? `${progress.season}년차 우승 · ${result.champion}${progress.season === maxSeasons ? " · 10년 일정 완료" : ""}`
+    ? `${progress.season}년차 우승 · ${result.champion}`
     : "";
-  while (seasonWinners.children.length > progress.seasonResults.length) {
-    seasonWinners.lastElementChild.remove();
-    seasonYears.lastElementChild.remove();
-  }
-  progress.seasonResults.slice(seasonWinners.children.length).forEach(entry => {
-    const index = seasonWinners.children.length;
-    const item = document.createElement("li");
-    item.append(renderSeasonArchive(entry, index));
-    seasonWinners.append(item);
-    const year = leagueElement("button", `${index + 1}년차`);
-    year.type = "button";
-    year.setAttribute("aria-controls", "season-winners");
-    year.addEventListener("click", () => {
-      progress.selectedHistoryYear = index;
-      renderSeasonYear();
-    });
-    seasonYears.append(year);
-  });
   progress.selectedHistoryYear = Math.max(0, Math.min(progress.selectedHistoryYear, progress.seasonResults.length - 1));
-  renderSeasonYear();
-  renderChampions();
   renderScreens();
 }
 
@@ -542,16 +522,32 @@ function renderSeasonArchive(entry, index) {
   return archive;
 }
 
-function renderSeasonYear() {
-  [...seasonYears.children].forEach((button, index) => {
-    button.setAttribute("aria-pressed", String(index === progress.selectedHistoryYear));
-    seasonWinners.children[index].hidden = index !== progress.selectedHistoryYear;
-  });
+function renderSeasonHistory() {
+  seasonYears.replaceChildren(...progress.seasonResults.map((_, index) => {
+    const option = leagueElement("option", `${index + 1}년차`);
+    option.value = String(index);
+    return option;
+  }));
+  seasonYears.value = String(progress.selectedHistoryYear);
+  renderSeasonYear();
 }
+
+function renderSeasonYear() {
+  const index = progress.selectedHistoryYear;
+  const entry = progress.seasonResults[index];
+  if (entry === renderedSeasonResult) return;
+  seasonWinners.replaceChildren(renderSeasonArchive(entry, index));
+  renderedSeasonResult = entry;
+}
+
+seasonYears.addEventListener("change", () => {
+  progress.selectedHistoryYear = Number(seasonYears.value);
+  renderSeasonYear();
+});
 
 seasonNext.addEventListener("click", () => {
   const result = progress.seasonResults[progress.season - 1];
-  if (!result || progress.season >= maxSeasons) return;
+  if (!result) return;
   if (gameMode === "transfer") applyTransferWindow(result);
   progress.ranks = new Map(result.ranking.map((team, index) => [team, index + 1]));
   progress.seasonPots = Array.from({ length: 4 }, (_, index) => result.ranking.slice(index * 8, index * 8 + 8));

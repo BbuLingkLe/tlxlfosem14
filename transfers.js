@@ -28,14 +28,14 @@ function eligibleTransferPlayers(team) {
 }
 
 function planTransferWindow(result) {
-  if (gameMode !== "transfer" || progress.season >= maxSeasons) return [];
+  if (gameMode !== "transfer") return [];
   if (result.transfers) return result.transfers;
 
   const currentRanks = new Map(result.ranking.map((team, index) => [team, 1 - index / allTeams.length]));
   const previousFinishes = progress.seasonResults.at(-2)?.finishes;
   const schools = allTeams.map(team => {
     const originalSize = Object.values(recordedRosters[team] ?? {}).flat().length;
-    const minimumRoster = Math.max(2, Math.min(originalSize, 6), Math.ceil(originalSize * 0.65));
+    const minimumRoster = Math.max(1, Math.ceil(originalSize * 0.65));
     const attraction = 0.30 * (schoolPrestige(team) / 0.08)
       + 0.20 * (previousSeasonStrength(team) / 24)
       + 0.10 * ((previousFinishes?.get(team) ?? 0) / 4)
@@ -46,7 +46,7 @@ function planTransferWindow(result) {
     };
   });
 
-  const limit = 2 + Math.floor(Math.random() * 4);
+  const limit = 3 + Math.floor(Math.random() * 4);
   const moves = [];
   const movedPlayers = new Set();
   while (moves.length < limit) {
@@ -56,13 +56,15 @@ function planTransferWindow(result) {
       for (const player of source.players) {
         if (movedPlayers.has(player)) continue;
         const sourceDepth = source.players.filter(({ position }) => position === player.position).length;
-        if (sourceDepth < 2) continue;
+        // Thin positions can still see movement over a long career, but less often.
+        const releaseWeight = sourceDepth > 1 ? 1 : 0.35;
         for (const target of schools) {
           if (target === source || target.recruited || target.players.some(({ name }) => player.name === name)) continue;
           const targetDepth = target.players.filter(({ position }) => position === player.position).length;
           const vacancy = targetDepth < formation[player.position] ? 0.20 : 0;
           const appeal = Math.max(0.10, 0.48 + 0.80 * (target.attraction - source.attraction) + vacancy);
-          const weight = (0.25 + target.attraction) ** 2 * appeal;
+          const playingTime = Math.min(1, formation[player.position] / (targetDepth + 1));
+          const weight = (0.25 + target.attraction) ** 2 * appeal * releaseWeight * playingTime;
           candidates.push({ source, target, player, weight });
         }
       }

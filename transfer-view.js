@@ -17,10 +17,6 @@ function renderTransfers() {
     return;
   }
 
-  if (seasonResults.length === maxSeasons) {
-    root.append(leagueElement("p", "10년 일정이 끝났어요. 지난 이적 결과를 확인할 수 있어요.", "league-rules"));
-  }
-
   const history = leagueElement("section", "", "transfer-history");
   history.setAttribute("aria-labelledby", "transfer-window-title");
   function showWindow({ year, transfers }) {

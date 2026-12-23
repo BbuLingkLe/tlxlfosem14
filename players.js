@@ -20,18 +20,22 @@ function getStoryAbility(team, name) {
   return name === "문보민" && team === "경남 부산고" ? undefined : storyPlayerAbilities.get(name);
 }
 
+function getPositionPlayers(team, position) {
+  const names = getCurrentRoster(team)[position] ?? [];
+  return names.map(name => ({
+    team, name, position,
+    originalTeam: getPlayerOrigin(team, name),
+    storyAbility: getStoryAbility(team, name)
+  }));
+}
+
 function selectLineup(team) {
-  const roster = getCurrentRoster(team);
   const starters = [];
   const bench = [];
   for (const [position, count] of Object.entries(formation)) {
-    const names = roster[position] ?? [];
-    const players = names.map(name => {
-      const originalTeam = getPlayerOrigin(team, name);
-      return { team, name, position, originalTeam, storyAbility: getStoryAbility(team, name) };
-    });
+    const players = getPositionPlayers(team, position);
     const ordered = shuffled(players).sort((a, b) => playerAbility(b) - playerAbility(a));
-    for (let index = names.length; index < count; index++) {
+    for (let index = players.length; index < count; index++) {
       ordered.push({ team, name: `${positionNames[position]} ${index + 1}`, position, isSlot: true });
     }
     starters.push(...ordered.slice(0, count));
@@ -40,10 +44,11 @@ function selectLineup(team) {
 
   const available = shuffled(bench.filter(player => player.position !== "GK"));
   const count = available.length ? 1 + Math.floor(Math.random() * Math.min(available.length, 3)) : 0;
-  const replaceable = count ? shuffled(starters) : [];
+  const replaceable = [...starters];
   const substitutions = available.slice(0, count).map(incoming => {
-    const index = replaceable.findIndex(player => player.position === incoming.position);
-    const [outgoing] = replaceable.splice(index, 1);
+    const candidates = replaceable.filter(player => player.position === incoming.position);
+    const outgoing = pickWeightedPlayer(candidates, player => 2 ** ((40 - playerAbility(player)) / 12));
+    replaceable.splice(replaceable.indexOf(outgoing), 1);
     return { minute: 60 + Math.floor(Math.random() * 25), outgoing, incoming };
   }).sort((a, b) => a.minute - b.minute);
   return { team, starters, substitutions };
@@ -56,17 +61,18 @@ function playersAtMinute(lineup, minute) {
   });
 }
 
-function pickPlayer(players, weights) {
-  const chances = players.map(player => {
-    const abilityWeight = 2 ** ((playerAbility(player) - 40) / 12);
-    return weights[player.position] * abilityWeight;
-  });
+function pickWeightedPlayer(players, weightFor) {
+  const chances = players.map(weightFor);
   let roll = Math.random() * chances.reduce((total, chance) => total + chance, 0);
   for (const [index, chance] of chances.entries()) {
     roll -= chance;
     if (roll < 0) return players[index];
   }
   return players.at(-1);
+}
+
+function pickPlayer(players, weights) {
+  return pickWeightedPlayer(players, player => weights[player.position] * 2 ** ((playerAbility(player) - 40) / 12));
 }
 
 function recordPlayerStats(match) {
@@ -84,7 +90,7 @@ function recordPlayerStats(match) {
     return starters.concat(replacements).map(({ player, minutesPlayed }) => {
       const defender = player.position === "GK" || player.position === "DF";
       const cleanSheets = Number(defender && minutesPlayed >= 60 && match.score[1 - side] === 0);
-      const abilityImpact = Math.random() * 1.5 + ((player.storyAbility ?? 40) - 40) / 20;
+      const abilityImpact = Math.random() * 1.5 + (playerAbility(player) - 40) / 18;
       const impact = abilityImpact * minutesPlayed / 90 + 1.5 * cleanSheets;
       return { ...player, minutesPlayed, goals: 0, assists: 0, cleanSheets, impact };
     });
