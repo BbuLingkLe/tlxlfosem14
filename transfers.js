@@ -1,7 +1,7 @@
 const transferRosters = new Map();
 const transferPlayerOrigins = new Map();
 const transferRatingPoints = new Map();
-const transferHistory = [];
+const appliedTransferWindows = new WeakSet();
 
 function getCurrentRoster(team) {
   const roster = gameMode === "transfer" ? transferRosters.get(team) : undefined;
@@ -27,13 +27,76 @@ function eligibleTransferPlayers(team) {
   );
 }
 
-function transferPlayer(source, name, target) {
-  if (gameMode !== "transfer") return null;
-  if (progress.leagueGroups.length || source === target || !allTeams.includes(source) || !allTeams.includes(target)) return null;
-  const player = eligibleTransferPlayers(source).find(player => player.name === name);
-  if (!player || eligibleTransferPlayers(target).some(player => player.name === name)) return null;
+function planTransferWindow(result) {
+  if (gameMode !== "transfer" || progress.season >= maxSeasons) return [];
+  if (result.transfers) return result.transfers;
 
-  const { position } = player;
+  const currentRanks = new Map(result.ranking.map((team, index) => [team, 1 - index / allTeams.length]));
+  const previousFinishes = progress.seasonResults.at(-2)?.finishes;
+  const schools = allTeams.map(team => {
+    const originalSize = Object.values(recordedRosters[team] ?? {}).flat().length;
+    const minimumRoster = Math.max(2, Math.min(originalSize, 6), Math.ceil(originalSize * 0.65));
+    const attraction = 0.30 * (schoolPrestige(team) / 0.08)
+      + 0.20 * (previousSeasonStrength(team) / 24)
+      + 0.10 * ((previousFinishes?.get(team) ?? 0) / 4)
+      + 0.20 * (currentRanks.get(team) ?? 0)
+      + 0.20 * ((result.finishes.get(team) ?? 0) / 4);
+    return {
+      team, attraction, minimumRoster, players: eligibleTransferPlayers(team), recruited: false, released: false
+    };
+  });
+
+  const limit = 2 + Math.floor(Math.random() * 4);
+  const moves = [];
+  const movedPlayers = new Set();
+  while (moves.length < limit) {
+    const candidates = [];
+    for (const source of schools) {
+      if (source.released || source.players.length <= source.minimumRoster) continue;
+      for (const player of source.players) {
+        if (movedPlayers.has(player)) continue;
+        const sourceDepth = source.players.filter(({ position }) => position === player.position).length;
+        if (sourceDepth < 2) continue;
+        for (const target of schools) {
+          if (target === source || target.recruited || target.players.some(({ name }) => player.name === name)) continue;
+          const targetDepth = target.players.filter(({ position }) => position === player.position).length;
+          const vacancy = targetDepth < formation[player.position] ? 0.20 : 0;
+          const appeal = Math.max(0.10, 0.48 + 0.80 * (target.attraction - source.attraction) + vacancy);
+          const weight = (0.25 + target.attraction) ** 2 * appeal;
+          candidates.push({ source, target, player, weight });
+        }
+      }
+    }
+    if (!candidates.length) break;
+
+    const { source, target, player } = drawTransfer(candidates);
+    moves.push({ name: player.name, position: player.position, source: source.team, target: target.team });
+    movedPlayers.add(player);
+    source.released = true;
+    source.players.splice(source.players.indexOf(player), 1);
+    target.recruited = true;
+    target.players.push(player);
+  }
+  return moves;
+}
+
+function drawTransfer(candidates) {
+  const total = candidates.reduce((sum, { weight }) => sum + weight, 0);
+  let roll = Math.random() * total;
+  for (const candidate of candidates) {
+    roll -= candidate.weight;
+    if (roll < 0) return candidate;
+  }
+  return candidates.at(-1);
+}
+
+function applyTransferWindow(result) {
+  if (gameMode !== "transfer" || !result.transfers || appliedTransferWindows.has(result)) return;
+  for (const move of result.transfers) applyPlayerMove(move);
+  appliedTransferWindows.add(result);
+}
+
+function applyPlayerMove({ source, target, name, position }) {
   const sourceRoster = getCurrentRoster(source);
   const targetRoster = getCurrentRoster(target);
   const originalTeam = getPlayerOrigin(source, name);
@@ -46,116 +109,4 @@ function transferPlayer(source, name, target) {
   if (target !== originalTeam) transferPlayerOrigins.set(playerKey({ team: target, name }), originalTeam);
   transferRatingPoints.set(source, (transferRatingPoints.get(source) ?? 0) - points);
   transferRatingPoints.set(target, (transferRatingPoints.get(target) ?? 0) + points);
-
-  const move = { season: progress.season, name, position, source, target };
-  transferHistory.push(move);
-  return move;
-}
-
-function renderTransfers() {
-  const root = document.querySelector("#transfer-controls");
-  if (gameMode !== "transfer") {
-    root.replaceChildren();
-    return;
-  }
-  const teams = [...allTeams].sort((a, b) => a.localeCompare(b, "ko"));
-  const { season, leagueGroups } = progress;
-  const started = leagueGroups.length > 0;
-  const availability = leagueElement("p", started
-    ? `${season}년차 이적 기간이 끝났어요. 다음 시즌을 시작하면 조별리그 전까지 이적할 수 있어요.`
-    : `${season}년차 조별리그 시작 전까지 이름이 등록된 선수를 이적시킬 수 있어요.`, "league-rules");
-  if (started && season === maxSeasons) {
-    availability.textContent = `${season}년차 조별리그가 시작되어 이번 대회의 이적 기간이 끝났어요.`;
-  }
-  const form = leagueElement("form", "", "league-controls transfer-form");
-  const source = leagueElement("select");
-  const player = leagueElement("select");
-  const target = leagueElement("select");
-  const submit = leagueElement("button", "이적 확정", "primary");
-  submit.id = "transfer-submit";
-  submit.type = "submit";
-  const makeOption = (value, label = value) => {
-    const option = leagueElement("option", label);
-    option.value = value;
-    return option;
-  };
-  for (const [input, id, labelText] of [
-    [source, "transfer-source", "보내는 학교"],
-    [player, "transfer-player", "선수"],
-    [target, "transfer-target", "받는 학교"]
-  ]) {
-    input.id = id;
-    input.required = true;
-    const field = leagueElement("div", "", "transfer-field");
-    const label = leagueElement("label", labelText);
-    label.htmlFor = id;
-    field.append(label, input);
-    form.append(field);
-  }
-  source.append(...teams.map(team => makeOption(team)));
-  source.value = coachTeam;
-  source.disabled = started;
-  form.append(submit);
-
-  const message = leagueElement("p", "", "league-rules transfer-status");
-  message.setAttribute("role", "status");
-  const history = leagueElement("section", "", "transfer-history");
-  const historyTitle = leagueElement("h3", "이적 기록");
-  historyTitle.id = "transfer-history-title";
-  history.setAttribute("aria-labelledby", historyTitle.id);
-  const historyList = leagueElement("ul", "", "transfer-list");
-  const emptyHistory = leagueElement("p", "이적 기록이 아직 없어요.", "league-rules");
-  history.append(historyTitle, emptyHistory, historyList);
-
-  const refreshHistory = () => {
-    emptyHistory.hidden = transferHistory.length > 0;
-    historyList.replaceChildren(...[...transferHistory].reverse().map(({ season, name, position, source, target }) => {
-      const item = leagueElement("li");
-      item.append(
-        leagueElement("span", `${season}년차 · ${positionNames[position]}`, "transfer-year"),
-        leagueElement("strong", name),
-        leagueElement("span", `${source} → ${target}`)
-      );
-      return item;
-    }));
-  };
-
-  const refreshTargets = () => {
-    const selection = target.value;
-    const destinations = teams.filter(team => team !== source.value && !eligibleTransferPlayers(team).some(entry => entry.name === player.value));
-    target.replaceChildren(makeOption("", "학교 선택"), ...destinations.map(team => makeOption(team)));
-    if (destinations.includes(selection)) target.value = selection;
-    target.disabled = started || !player.value;
-    submit.disabled = started || !player.value || !target.value;
-  };
-
-  const refreshPlayers = () => {
-    const options = eligibleTransferPlayers(source.value);
-    player.replaceChildren(makeOption("", options.length ? "선수 선택" : "등록된 선수 없음"),
-      ...options.map(({ name, position }) => makeOption(name, `${name} · ${positionNames[position]}`)));
-    player.disabled = started || options.length === 0;
-    refreshTargets();
-  };
-
-  source.addEventListener("change", () => {
-    message.textContent = "";
-    refreshPlayers();
-  });
-  player.addEventListener("change", refreshTargets);
-  target.addEventListener("change", () => {
-    submit.disabled = started || !player.value || !target.value;
-  });
-  form.addEventListener("submit", event => {
-    event.preventDefault();
-    const move = transferPlayer(source.value, player.value, target.value);
-    if (!move) return;
-    refreshPlayers();
-    refreshHistory();
-    message.textContent = `이적 완료 · ${move.name} · ${move.source} → ${move.target}`;
-    (player.disabled ? source : player).focus();
-  });
-
-  refreshPlayers();
-  refreshHistory();
-  root.replaceChildren(availability, form, message, history);
 }

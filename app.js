@@ -37,6 +37,9 @@ const seasonEnd = document.querySelector("#season-end");
 const seasonAwards = document.querySelector("#season-awards");
 const seasonEnding = document.querySelector("#season-ending");
 const seasonNext = document.querySelector("#season-next");
+const seasonEndActions = document.querySelector("#season-end-actions");
+const openTransferWindow = document.querySelector("#open-transfer-window");
+const transferNextAction = document.querySelector("#transfer-next-action");
 const seasonWinners = document.querySelector("#season-winners");
 const groups = document.querySelector("#groups");
 const next = document.querySelector("#next");
@@ -186,6 +189,7 @@ function openLeague(mode) {
 }
 
 document.querySelector("#open-knockout").addEventListener("click", () => showScreen("knockout"));
+openTransferWindow.addEventListener("click", () => showScreen("transfers"));
 
 function renderPagedTable(container, table) {
   const rows = [...table.tBodies[0].rows];
@@ -398,6 +402,7 @@ reset.addEventListener("click", () => {
 
 function renderSeasonProgress() {
   const result = progress.seasonResults[progress.season - 1];
+  const hasTransferWindow = gameMode === "transfer" && Array.isArray(result?.transfers);
   seasonEnd.hidden = !result;
   if (result && seasonAwards.dataset.season !== String(progress.season)) {
     seasonAwards.replaceChildren(renderAwards(result.awards));
@@ -406,7 +411,11 @@ function renderSeasonProgress() {
     seasonAwards.replaceChildren();
     delete seasonAwards.dataset.season;
   }
-  seasonNext.hidden = progress.season === maxSeasons;
+  openTransferWindow.hidden = !hasTransferWindow;
+  transferNextAction.hidden = !hasTransferWindow;
+  const nextAction = hasTransferWindow ? transferNextAction : seasonEndActions;
+  if (seasonNext.parentElement !== nextAction) nextAction.append(seasonNext);
+  seasonNext.hidden = !result || progress.season === maxSeasons;
   seasonNext.textContent = `${progress.season + 1}년차 시작 →`;
   seasonEnding.textContent = result
     ? `${progress.season}년차 우승 · ${result.champion}${progress.season === maxSeasons ? " · 10년 일정 완료" : ""}`
@@ -525,6 +534,7 @@ function renderSeasonYear() {
 seasonNext.addEventListener("click", () => {
   const result = progress.seasonResults[progress.season - 1];
   if (!result || progress.season >= maxSeasons) return;
+  if (gameMode === "transfer") applyTransferWindow(result);
   progress.ranks = new Map(result.ranking.map((team, index) => [team, index + 1]));
   progress.seasonPots = Array.from({ length: 4 }, (_, index) => result.ranking.slice(index * 8, index * 8 + 8));
   progress.season++;

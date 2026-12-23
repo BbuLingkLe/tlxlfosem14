@@ -659,7 +659,7 @@ knockoutNext.addEventListener("click", () => {
     const rounds = playedMatchRounds();
     const players = [...collectPlayerTotals(rounds.flat()).values()];
     const labels = ["조별 1라운드", "조별 2라운드", "조별 3라운드", "16강", "8강", "4강", "결승·3·4위전"];
-    progress.seasonResults.push({
+    const result = {
       awards: tournamentAwards(players),
       players,
       matchRounds: rounds.map((matches, index) => ({ label: labels[index], matches })),
@@ -669,7 +669,11 @@ knockoutNext.addEventListener("click", () => {
       third: final.thirdPlace.winner,
       ranking: calculateTournamentRanking().map(record => record.team),
       finishes
-    });
+    };
+    progress.seasonResults.push(result);
+    if (gameMode === "transfer" && progress.season < maxSeasons) {
+      result.transfers = planTransferWindow(result);
+    }
     progress.selectedHistoryYear = progress.seasonResults.length - 1;
     renderSeasonProgress();
   }
