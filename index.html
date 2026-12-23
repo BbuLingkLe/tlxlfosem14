@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101814">
 <title>더 클라시커 | 전국 고교 축구대회</title>
-<link rel="stylesheet" href="style.css?v=49f44c2511">
+<link rel="stylesheet" href="style.css?v=51dd46f02b">
 <script src="teams.js?v=0d81b5b" defer></script>
 <script src="rosters.js?v=948d495aac" defer></script>
 <script src="transfers.js?v=1587d40865" defer></script>
@@ -13,7 +13,7 @@
 <script src="players.js?v=0b6295069c" defer></script>
 <script src="league.js?v=4e43aa6d24" defer></script>
 <script src="archive.js?v=63b3f91ca5" defer></script>
-<script src="app.js?v=f76ba3d6be" defer></script>
+<script src="app.js?v=b82ed7a8cb" defer></script>
 </head>
 <body>
 <header><div class="wrap masthead"><div class="brand"><span class="mark" aria-hidden="true">✦</span> THE CLASICO</div><span class="edition">전국 고교 축구대회</span></div></header>
@@ -47,6 +47,7 @@
     <button type="button" data-open-screen="rankings" aria-controls="rankings-screen" aria-pressed="false" disabled>순위</button>
     <button type="button" data-open-screen="history" aria-controls="season-history" aria-pressed="false" disabled>시즌 기록</button>
     <button type="button" data-open-screen="transfers" aria-controls="transfers-screen" aria-pressed="false" hidden>이적 기간</button>
+    <button type="button" data-open-screen="champions" aria-controls="champions-screen" aria-pressed="false">우승 기록</button>
   </nav>
   <section id="draw-section" class="hero screen" aria-labelledby="title" data-screen="draw" hidden>
     <div class="pitch" aria-hidden="true"><i></i></div>
@@ -141,6 +142,14 @@
     <h2 id="transfers-title" tabindex="-1">이적 기간</h2>
     <div id="transfer-controls"></div>
     <div id="transfer-next-action" class="actions" hidden></div>
+  </section>
+  <section id="champions-screen" class="screen" aria-labelledby="champions-title" data-screen="champions" hidden>
+    <h2 id="champions-title" tabindex="-1">우승 기록</h2>
+    <p id="champions-empty" class="league-rules">대회를 마치면 우승팀과 준우승팀이 여기에 표시돼요.</p>
+    <table id="champions-table" aria-labelledby="champions-title" hidden>
+      <thead><tr><th scope="col">시즌</th><th scope="col">우승팀</th><th scope="col">준우승팀</th></tr></thead>
+      <tbody id="champions-results"></tbody>
+    </table>
   </section>
   <div id="groups-screen" class="layout screen" aria-labelledby="group-title" data-screen="groups" hidden>
     <section aria-labelledby="group-title">

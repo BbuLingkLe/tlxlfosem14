@@ -41,6 +41,9 @@ const seasonEndActions = document.querySelector("#season-end-actions");
 const openTransferWindow = document.querySelector("#open-transfer-window");
 const transferNextAction = document.querySelector("#transfer-next-action");
 const seasonWinners = document.querySelector("#season-winners");
+const championsTable = document.querySelector("#champions-table");
+const championsResults = document.querySelector("#champions-results");
+const championsEmpty = document.querySelector("#champions-empty");
 const groups = document.querySelector("#groups");
 const next = document.querySelector("#next");
 const all = document.querySelector("#all");
@@ -111,7 +114,8 @@ function renderScreens() {
     knockout: started && progress.roundsPlayed === pairings.length,
     rankings: started,
     history: progress.seasonResults.length > 0,
-    transfers: gameMode === "transfer"
+    transfers: gameMode === "transfer",
+    champions: true
   };
   if (!available[progress.activeScreen]) progress.activeScreen = "draw";
   for (const screen of screens) screen.hidden = screen.dataset.screen !== progress.activeScreen;
@@ -440,7 +444,21 @@ function renderSeasonProgress() {
   });
   progress.selectedHistoryYear = Math.max(0, Math.min(progress.selectedHistoryYear, progress.seasonResults.length - 1));
   renderSeasonYear();
+  renderChampions();
   renderScreens();
+}
+
+function renderChampions() {
+  const results = progress.seasonResults;
+  championsTable.hidden = results.length === 0;
+  championsEmpty.hidden = results.length > 0;
+  championsResults.replaceChildren(...results.map(({ champion, runnerUp }, index) => {
+    const row = document.createElement("tr");
+    const year = leagueElement("th", `${index + 1}년차`);
+    year.scope = "row";
+    row.append(year, leagueElement("td", champion), leagueElement("td", runnerUp));
+    return row;
+  }));
 }
 
 function renderSeasonRanking(entry, index) {
