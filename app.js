@@ -1,14 +1,37 @@
 const letters = "ABCDEFGH";
 const coachTeam = "서울 한빛고";
-const rankedTeams = pots.slice(0, 3).flat();
-let ranks = new Map(rankedTeams.map((team, index) => [team, index + 1]));
-const firstSeasonRanks = new Map(ranks);
+const firstSeasonRanks = new Map(pots.slice(0, 3).flat().map((team, index) => [team, index + 1]));
 const allTeams = pots.flat();
 const maxSeasons = 10;
-const seasonResults = [];
-let season = 1;
-let seasonPots = pots;
-let leagueMode = "draw";
+const gameModeLabels = { normal: "일반 모드", transfer: "이적 모드" };
+const games = new Map();
+let gameMode = null;
+let progress = null;
+
+function createGameProgress() {
+  return {
+    season: 1,
+    ranks: new Map(firstSeasonRanks),
+    seasonPots: pots,
+    seasonResults: [],
+    draws: [],
+    groupView: "draw",
+    leagueMode: "draw",
+    leagueGroups: [],
+    roundsPlayed: 0,
+    roundOf16: [],
+    knockoutStages: [],
+    activeScreen: "groups",
+    selectedDrawGroup: 0,
+    selectedDrawSeed: 0,
+    selectedLeagueGroup: 0,
+    selectedLeagueRound: 0,
+    selectedKnockoutStage: 0,
+    selectedHistoryYear: 0,
+    selectedRankingView: "players"
+  };
+}
+
 const seasonLabel = document.querySelector("#season-label");
 const seasonEnd = document.querySelector("#season-end");
 const seasonAwards = document.querySelector("#season-awards");
@@ -23,14 +46,7 @@ const status = document.querySelector("#status");
 const live = document.querySelector("#live");
 const canon = document.querySelector("#canon");
 const storyboard = document.querySelector("#storyboard");
-const draws = [];
-let groupView = "draw";
 
-let activeScreen = "draw";
-let selectedDrawGroup = 0;
-let selectedDrawSeed = 0;
-let selectedHistoryYear = 0;
-let selectedRankingView = "players";
 const groupAction = document.querySelector("#group-action");
 const groupNext = document.querySelector("#group-next");
 const groupAll = document.querySelector("#group-all");
@@ -40,34 +56,76 @@ const drawPreviewTitle = document.querySelector("#draw-preview-title");
 const drawPreviewTeams = document.querySelector("#draw-preview-teams");
 const seasonYears = document.querySelector("#season-years");
 const screens = [...document.querySelectorAll("[data-screen]")];
+const sectionNav = document.querySelector(".section-nav");
 const navigation = [...document.querySelectorAll("[data-open-screen]")];
 const rankingOptions = [...document.querySelectorAll("[data-ranking-view]")];
+const gameModes = document.querySelector("#game-modes");
+const gameModeBar = document.querySelector("#game-mode-bar");
+
+function openGameModes() {
+  gameMode = null;
+  progress = null;
+  for (const screen of screens) screen.hidden = true;
+  renderTransfers();
+  sectionNav.hidden = gameModeBar.hidden = true;
+  gameModes.hidden = false;
+  window.scrollTo(0, 0);
+  document.querySelector("#game-modes-title").focus({ preventScroll: true });
+}
+
+function selectGameMode(mode) {
+  if (!games.has(mode)) games.set(mode, createGameProgress());
+  gameMode = mode;
+  progress = games.get(mode);
+  document.querySelector("#current-game-mode").textContent = gameModeLabels[mode];
+  sectionNav.dataset.gameMode = mode;
+  gameModes.hidden = true;
+  sectionNav.hidden = gameModeBar.hidden = false;
+
+  // These views share the page, so rebuild them from the selected game's data.
+  seasonWinners.replaceChildren();
+  seasonYears.replaceChildren();
+  delete seasonAwards.dataset.season;
+  leagueQualified.open = false;
+  seasonEnd.querySelector("details").open = false;
+  renderLeagueGroupOptions();
+  renderRoster();
+  render();
+  showScreen(progress.activeScreen);
+}
+
+document.querySelector("#open-game-modes").addEventListener("click", openGameModes);
+for (const button of document.querySelectorAll("[data-select-game-mode]")) {
+  button.addEventListener("click", () => selectGameMode(button.dataset.selectGameMode));
+}
 
 function renderScreens() {
-  const started = leagueGroups.length > 0;
+  const started = progress.leagueGroups.length > 0;
   const available = {
     draw: true,
     groups: true,
     league: started,
-    knockout: started && roundsPlayed === pairings.length,
+    knockout: started && progress.roundsPlayed === pairings.length,
     rankings: started,
-    history: seasonResults.length > 0,
-    transfers: true
+    history: progress.seasonResults.length > 0,
+    transfers: gameMode === "transfer"
   };
-  if (!available[activeScreen]) activeScreen = "draw";
-  for (const screen of screens) screen.hidden = screen.dataset.screen !== activeScreen;
+  if (!available[progress.activeScreen]) progress.activeScreen = "draw";
+  for (const screen of screens) screen.hidden = screen.dataset.screen !== progress.activeScreen;
   for (const button of navigation) {
     const screen = button.dataset.openScreen;
+    if (screen === "transfers") button.hidden = !available.transfers;
     button.disabled = !available[screen];
-    button.setAttribute("aria-pressed", String(screen === activeScreen));
+    button.setAttribute("aria-pressed", String(screen === progress.activeScreen));
   }
 }
 
 function showScreen(name) {
-  activeScreen = name;
+  if (!progress) return;
+  progress.activeScreen = name;
   renderScreens();
-  if (activeScreen === "transfers") renderTransfers();
-  const screen = screens.find(screen => screen.dataset.screen === activeScreen);
+  if (progress.activeScreen === "transfers") renderTransfers();
+  const screen = screens.find(screen => screen.dataset.screen === progress.activeScreen);
   window.scrollTo(0, 0);
   document.getElementById(screen.getAttribute("aria-labelledby") ?? "group-title").focus({ preventScroll: true });
 }
@@ -77,17 +135,17 @@ for (const button of navigation) {
 }
 for (const button of rankingOptions) {
   button.addEventListener("click", () => {
-    selectedRankingView = button.dataset.rankingView;
+    progress.selectedRankingView = button.dataset.rankingView;
     renderRankingView();
   });
 }
 
 function renderRankingView() {
   for (const button of rankingOptions) {
-    button.setAttribute("aria-pressed", String(button.dataset.rankingView === selectedRankingView));
+    button.setAttribute("aria-pressed", String(button.dataset.rankingView === progress.selectedRankingView));
   }
-  document.querySelector("#player-rankings").hidden = selectedRankingView !== "players";
-  tournamentRanking.hidden = selectedRankingView !== "teams";
+  document.querySelector("#player-rankings").hidden = progress.selectedRankingView !== "players";
+  tournamentRanking.hidden = progress.selectedRankingView !== "teams";
 }
 
 const groupOptions = document.querySelector("#group-options");
@@ -96,7 +154,7 @@ const drawGroupButtons = [...letters].map((letter, index) => {
   button.type = "button";
   button.setAttribute("aria-controls", "groups");
   button.addEventListener("click", () => {
-    selectedDrawGroup = index;
+    progress.selectedDrawGroup = index;
     renderDrawGroup();
   });
   groupOptions.append(button);
@@ -105,23 +163,23 @@ const drawGroupButtons = [...letters].map((letter, index) => {
 
 function renderDrawGroup() {
   drawGroupButtons.forEach((button, index) => {
-    button.setAttribute("aria-pressed", String(index === selectedDrawGroup));
-    groups.children[index].hidden = index !== selectedDrawGroup;
+    button.setAttribute("aria-pressed", String(index === progress.selectedDrawGroup));
+    groups.children[index].hidden = index !== progress.selectedDrawGroup;
   });
 }
 
-groupAction.addEventListener("click", () => openLeague(groupView));
+groupAction.addEventListener("click", () => openLeague(progress.groupView));
 leagueStart.addEventListener("click", () => openLeague("draw"));
 
 function openLeague(mode) {
-  if (leagueGroups.length && leagueMode === mode) {
+  if (progress.leagueGroups.length && progress.leagueMode === mode) {
     showScreen("league");
     return;
   }
-  if (leagueGroups.length) {
+  if (progress.leagueGroups.length) {
     const confirmed = window.confirm("이 편성으로 시작하면 현재 연차의 경기 진행이 초기화돼요. 새 대회를 시작할까요?");
     if (!confirmed) return;
-    if (seasonResults.length === season) seasonResults.pop();
+    if (progress.seasonResults.length === progress.season) progress.seasonResults.pop();
     clearLeague();
   }
   startLeague(mode);
@@ -171,7 +229,7 @@ const drawSeedButtons = pots.map((_, index) => {
   button.type = "button";
   button.setAttribute("aria-controls", "draw-preview-teams");
   button.addEventListener("click", () => {
-    selectedDrawSeed = index;
+    progress.selectedDrawSeed = index;
     renderDrawPreview();
   });
   drawSeedOptions.append(button);
@@ -180,12 +238,12 @@ const drawSeedButtons = pots.map((_, index) => {
 
 function renderDrawPreview() {
   drawSeedButtons.forEach((button, index) => {
-    button.setAttribute("aria-pressed", String(index === selectedDrawSeed));
-    button.setAttribute("aria-label", `${index + 1}시드 ${draws[index] ? "추첨 결과" : "명단"}`);
+    button.setAttribute("aria-pressed", String(index === progress.selectedDrawSeed));
+    button.setAttribute("aria-label", `${index + 1}시드 ${progress.draws[index] ? "추첨 결과" : "명단"}`);
   });
-  const drawnTeams = draws[selectedDrawSeed];
-  drawPreviewTitle.textContent = `${selectedDrawSeed + 1}시드 ${drawnTeams ? "추첨 결과" : "명단"}`;
-  const teams = drawnTeams ?? seasonPots[selectedDrawSeed];
+  const drawnTeams = progress.draws[progress.selectedDrawSeed];
+  drawPreviewTitle.textContent = `${progress.selectedDrawSeed + 1}시드 ${drawnTeams ? "추첨 결과" : "명단"}`;
+  const teams = drawnTeams ?? progress.seasonPots[progress.selectedDrawSeed];
   drawPreviewTeams.replaceChildren(...teams.map((team, index) => {
     const item = document.createElement("li");
     const name = leagueElement("span", team, team === coachTeam ? "hanbit" : "");
@@ -194,14 +252,14 @@ function renderDrawPreview() {
       button.type = "button";
       button.append(leagueElement("strong", `${letters[index]}조`), name);
       button.addEventListener("click", () => {
-        groupView = "draw";
-        selectedDrawGroup = index;
+        progress.groupView = "draw";
+        progress.selectedDrawGroup = index;
         render();
         showScreen("groups");
       });
       item.append(button);
     } else {
-      const rank = ranks.has(team) ? `${ranks.get(team)}위` : "미랭크";
+      const rank = progress.ranks.has(team) ? `${progress.ranks.get(team)}위` : "미랭크";
       item.append(name, leagueElement("span", rank, "slot-rank"));
     }
     return item;
@@ -209,33 +267,33 @@ function renderDrawPreview() {
 }
 
 function render() {
-  const isComplete = draws.length === seasonPots.length;
-  const started = leagueGroups.length > 0;
-  const fixedGroups = groupView !== "draw";
-  seasonLabel.textContent = `${season}년차 / ${maxSeasons}년`;
-  canon.hidden = season !== 1;
-  storyboard.hidden = season !== 1;
+  const isComplete = progress.draws.length === progress.seasonPots.length;
+  const started = progress.leagueGroups.length > 0;
+  const fixedGroups = progress.groupView !== "draw";
+  seasonLabel.textContent = `${progress.season}년차 / ${maxSeasons}년`;
+  canon.hidden = progress.season !== 1;
+  storyboard.hidden = progress.season !== 1;
 
-  const nextLabel = isComplete ? "추첨 완료" : `${draws.length + 1}시드 추첨 →`;
+  const nextLabel = isComplete ? "추첨 완료" : `${progress.draws.length + 1}시드 추첨 →`;
   next.textContent = nextLabel;
   groupNext.textContent = nextLabel;
   next.disabled = all.disabled = groupNext.disabled = groupAll.disabled = isComplete;
   groupDrawActions.hidden = fixedGroups || isComplete;
-  const otherLeague = started && leagueMode !== "draw";
-  reset.disabled = draws.length === 0 && (!started || otherLeague);
+  const otherLeague = started && progress.leagueMode !== "draw";
+  reset.disabled = progress.draws.length === 0 && (!started || otherLeague);
   reset.textContent = otherLeague ? "내 추첨 초기화" : "초기화";
   leagueStart.hidden = !isComplete;
   leagueStart.textContent = started && !otherLeague ? "조별리그 보기 →" : "조별리그 시작 →";
   renderDrawPreview();
-  live.setAttribute("aria-pressed", String(groupView === "draw"));
-  canon.setAttribute("aria-pressed", String(groupView === "canon"));
-  storyboard.setAttribute("aria-pressed", String(groupView === "test"));
+  live.setAttribute("aria-pressed", String(progress.groupView === "draw"));
+  canon.setAttribute("aria-pressed", String(progress.groupView === "canon"));
+  storyboard.setAttribute("aria-pressed", String(progress.groupView === "test"));
   groups.replaceChildren();
 
-  const qualified = new Set(groupView === leagueMode ? roundOf16.flat() : []);
+  const qualified = new Set(progress.groupView === progress.leagueMode ? progress.roundOf16.flat() : []);
   let hanbitGroup;
   for (const [groupIndex, letter] of [...letters].entries()) {
-    const teams = fixedGroups ? original[groupIndex] : seasonPots.map((_, potIndex) => draws[potIndex]?.[groupIndex]);
+    const teams = fixedGroups ? original[groupIndex] : progress.seasonPots.map((_, potIndex) => progress.draws[potIndex]?.[groupIndex]);
     const includesHanbit = teams.includes(coachTeam);
     if (includesHanbit) hanbitGroup = letter;
     const groupButton = drawGroupButtons[groupIndex];
@@ -272,7 +330,7 @@ function render() {
         const rank = document.createElement("span");
         rank.className = "slot-rank";
         rank.title = "작년 전국 랭킹";
-        rank.textContent = ranks.has(team) ? `${ranks.get(team)}위` : "미랭크";
+        rank.textContent = progress.ranks.has(team) ? `${progress.ranks.get(team)}위` : "미랭크";
         row.append(rank);
       }
       list.append(row);
@@ -282,82 +340,82 @@ function render() {
   }
 
   renderDrawGroup();
-  const drawProgress = draws.length ? `배정 ${draws.length * 8}/32팀` : "추첨 대기 · 32팀";
+  const drawProgress = progress.draws.length ? `배정 ${progress.draws.length * 8}/32팀` : "추첨 대기 · 32팀";
   status.textContent = drawProgress;
-  const groupProgress = groupView === "test" ? "test · 스토리보드" : fixedGroups ? "원작 조 편성" : drawProgress;
+  const groupProgress = progress.groupView === "test" ? "test · 스토리보드" : fixedGroups ? "원작 조 편성" : drawProgress;
   document.querySelector("#group-progress").textContent = hanbitGroup ? `${groupProgress} · 한빛고 ${hanbitGroup}조` : groupProgress;
   renderLeague();
   groupAction.hidden = !fixedGroups && !isComplete;
-  groupAction.textContent = started && leagueMode === groupView ? "조별리그 보기 →" : "조별리그 시작 →";
+  groupAction.textContent = started && progress.leagueMode === progress.groupView ? "조별리그 보기 →" : "조별리그 시작 →";
   renderRankingView();
   renderSeasonProgress();
 }
 
 function draw(count) {
-  groupView = "draw";
-  for (const pot of seasonPots.slice(draws.length, draws.length + count)) {
-    draws.push(shuffled(pot));
+  progress.groupView = "draw";
+  for (const pot of progress.seasonPots.slice(progress.draws.length, progress.draws.length + count)) {
+    progress.draws.push(shuffled(pot));
   }
-  selectedDrawSeed = draws.length - 1;
+  progress.selectedDrawSeed = progress.draws.length - 1;
   render();
 }
 next.addEventListener("click", () => draw(1));
-all.addEventListener("click", () => draw(seasonPots.length));
+all.addEventListener("click", () => draw(progress.seasonPots.length));
 groupNext.addEventListener("click", () => draw(1));
-groupAll.addEventListener("click", () => draw(seasonPots.length));
+groupAll.addEventListener("click", () => draw(progress.seasonPots.length));
 
 function clearLeague() {
-  leagueGroups = [];
-  roundsPlayed = 0;
-  knockoutStages = [];
-  roundOf16 = [];
-  selectedKnockoutStage = 0;
+  progress.leagueGroups = [];
+  progress.roundsPlayed = 0;
+  progress.knockoutStages = [];
+  progress.roundOf16 = [];
+  progress.selectedKnockoutStage = 0;
   leagueQualified.open = false;
-  selectedRankingView = "players";
+  progress.selectedRankingView = "players";
   seasonEnd.querySelector("details").open = false;
-  leagueMode = "draw";
+  progress.leagueMode = "draw";
 }
 
 function clearSeason() {
   clearLeague();
-  draws.length = 0;
-  selectedDrawSeed = 0;
-  activeScreen = "draw";
-  selectedDrawGroup = 0;
-  groupView = "draw";
+  progress.draws.length = 0;
+  progress.selectedDrawSeed = 0;
+  progress.activeScreen = "draw";
+  progress.selectedDrawGroup = 0;
+  progress.groupView = "draw";
 }
 
 reset.addEventListener("click", () => {
-  if (leagueGroups.length && leagueMode !== "draw") {
-    draws.length = 0;
-    selectedDrawSeed = 0;
+  if (progress.leagueGroups.length && progress.leagueMode !== "draw") {
+    progress.draws.length = 0;
+    progress.selectedDrawSeed = 0;
   } else {
-    if (seasonResults.length === season) seasonResults.pop();
+    if (progress.seasonResults.length === progress.season) progress.seasonResults.pop();
     clearSeason();
   }
   render();
 });
 
 function renderSeasonProgress() {
-  const result = seasonResults[season - 1];
+  const result = progress.seasonResults[progress.season - 1];
   seasonEnd.hidden = !result;
-  if (result && seasonAwards.dataset.season !== String(season)) {
+  if (result && seasonAwards.dataset.season !== String(progress.season)) {
     seasonAwards.replaceChildren(renderAwards(result.awards));
-    seasonAwards.dataset.season = String(season);
+    seasonAwards.dataset.season = String(progress.season);
   } else if (!result) {
     seasonAwards.replaceChildren();
     delete seasonAwards.dataset.season;
   }
-  seasonNext.hidden = season === maxSeasons;
-  seasonNext.textContent = `${season + 1}년차 시작 →`;
+  seasonNext.hidden = progress.season === maxSeasons;
+  seasonNext.textContent = `${progress.season + 1}년차 시작 →`;
   seasonEnding.textContent = result
-    ? `${season}년차 우승 · ${result.champion}${season === maxSeasons ? " · 10년 일정 완료" : ""}`
+    ? `${progress.season}년차 우승 · ${result.champion}${progress.season === maxSeasons ? " · 10년 일정 완료" : ""}`
     : "";
-  while (seasonWinners.children.length > seasonResults.length) {
+  while (seasonWinners.children.length > progress.seasonResults.length) {
     seasonWinners.lastElementChild.remove();
     seasonYears.lastElementChild.remove();
   }
-  seasonResults.slice(seasonWinners.children.length).forEach(entry => {
+  progress.seasonResults.slice(seasonWinners.children.length).forEach(entry => {
     const index = seasonWinners.children.length;
     const item = document.createElement("li");
     item.append(renderSeasonArchive(entry, index));
@@ -366,20 +424,19 @@ function renderSeasonProgress() {
     year.type = "button";
     year.setAttribute("aria-controls", "season-winners");
     year.addEventListener("click", () => {
-      selectedHistoryYear = index;
+      progress.selectedHistoryYear = index;
       renderSeasonYear();
     });
     seasonYears.append(year);
-    selectedHistoryYear = index;
   });
-  selectedHistoryYear = Math.max(0, Math.min(selectedHistoryYear, seasonResults.length - 1));
+  progress.selectedHistoryYear = Math.max(0, Math.min(progress.selectedHistoryYear, progress.seasonResults.length - 1));
   renderSeasonYear();
   renderScreens();
 }
 
 function renderSeasonRanking(entry, index) {
   const previousRanks = index === 0 ? firstSeasonRanks : new Map(
-    seasonResults[index - 1].ranking.map((team, position) => [team, position + 1])
+    progress.seasonResults[index - 1].ranking.map((team, position) => [team, position + 1])
   );
   const frame = document.createElement("div");
   frame.className = "season-ranking";
@@ -460,17 +517,17 @@ function renderSeasonArchive(entry, index) {
 
 function renderSeasonYear() {
   [...seasonYears.children].forEach((button, index) => {
-    button.setAttribute("aria-pressed", String(index === selectedHistoryYear));
-    seasonWinners.children[index].hidden = index !== selectedHistoryYear;
+    button.setAttribute("aria-pressed", String(index === progress.selectedHistoryYear));
+    seasonWinners.children[index].hidden = index !== progress.selectedHistoryYear;
   });
 }
 
 seasonNext.addEventListener("click", () => {
-  const result = seasonResults[season - 1];
-  if (!result || season >= maxSeasons) return;
-  ranks = new Map(result.ranking.map((team, index) => [team, index + 1]));
-  seasonPots = Array.from({ length: 4 }, (_, index) => result.ranking.slice(index * 8, index * 8 + 8));
-  season++;
+  const result = progress.seasonResults[progress.season - 1];
+  if (!result || progress.season >= maxSeasons) return;
+  progress.ranks = new Map(result.ranking.map((team, index) => [team, index + 1]));
+  progress.seasonPots = Array.from({ length: 4 }, (_, index) => result.ranking.slice(index * 8, index * 8 + 8));
+  progress.season++;
   clearSeason();
   renderRoster();
   render();
@@ -478,18 +535,18 @@ seasonNext.addEventListener("click", () => {
 });
 
 live.addEventListener("click", () => {
-  groupView = "draw";
+  progress.groupView = "draw";
   render();
 });
 canon.addEventListener("click", () => {
-  groupView = "canon";
-  selectedDrawGroup = original.findIndex(teams => teams.includes(coachTeam));
+  progress.groupView = "canon";
+  progress.selectedDrawGroup = original.findIndex(teams => teams.includes(coachTeam));
   render();
 });
 
 storyboard.addEventListener("click", () => {
-  groupView = "test";
-  selectedDrawGroup = original.findIndex(teams => teams.includes(coachTeam));
+  progress.groupView = "test";
+  progress.selectedDrawGroup = original.findIndex(teams => teams.includes(coachTeam));
   render();
 });
 
@@ -497,8 +554,8 @@ const roster = document.querySelector("#pots");
 const labels = ["작년 1–8위", "작년 9–16위", "작년 17–24위", "추가 시드"];
 function renderRoster() {
   roster.replaceChildren();
-  const ranges = season === 1 ? labels : [...labels.slice(0, 3), "작년 25–32위"];
-  seasonPots.forEach((teams, index) => {
+  const ranges = progress.season === 1 ? labels : [...labels.slice(0, 3), "작년 25–32위"];
+  progress.seasonPots.forEach((teams, index) => {
     const details = document.createElement("details");
     details.open = index === 0;
     const heading = document.createElement("summary");
@@ -507,10 +564,10 @@ function renderRoster() {
     list.className = "roster";
     teams.forEach(team => {
       const row = document.createElement("li");
-      if (ranks.has(team)) {
+      if (progress.ranks.has(team)) {
         const rank = document.createElement("span");
         rank.className = "rank";
-        rank.textContent = String(ranks.get(team));
+        rank.textContent = String(progress.ranks.get(team));
         row.append(rank);
       }
       if (team === coachTeam) row.className = "hanbit";
@@ -521,5 +578,3 @@ function renderRoster() {
     roster.append(details);
   });
 }
-renderRoster();
-render();

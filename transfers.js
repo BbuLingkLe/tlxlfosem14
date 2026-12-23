@@ -4,14 +4,17 @@ const transferRatingPoints = new Map();
 const transferHistory = [];
 
 function getCurrentRoster(team) {
-  return transferRosters.get(team) ?? recordedRosters[team] ?? {};
+  const roster = gameMode === "transfer" ? transferRosters.get(team) : undefined;
+  return roster ?? recordedRosters[team] ?? {};
 }
 
 function getPlayerOrigin(team, name) {
+  if (gameMode !== "transfer") return team;
   return transferPlayerOrigins.get(playerKey({ team, name })) ?? team;
 }
 
 function transferStrength(team) {
+  if (gameMode !== "transfer") return 0;
   return (transferRatingPoints.get(team) ?? 0) / 500;
 }
 
@@ -25,7 +28,8 @@ function eligibleTransferPlayers(team) {
 }
 
 function transferPlayer(source, name, target) {
-  if (leagueGroups.length || source === target || !allTeams.includes(source) || !allTeams.includes(target)) return null;
+  if (gameMode !== "transfer") return null;
+  if (progress.leagueGroups.length || source === target || !allTeams.includes(source) || !allTeams.includes(target)) return null;
   const player = eligibleTransferPlayers(source).find(player => player.name === name);
   if (!player || eligibleTransferPlayers(target).some(player => player.name === name)) return null;
 
@@ -43,14 +47,19 @@ function transferPlayer(source, name, target) {
   transferRatingPoints.set(source, (transferRatingPoints.get(source) ?? 0) - points);
   transferRatingPoints.set(target, (transferRatingPoints.get(target) ?? 0) + points);
 
-  const move = { season, name, position, source, target };
+  const move = { season: progress.season, name, position, source, target };
   transferHistory.push(move);
   return move;
 }
 
 function renderTransfers() {
   const root = document.querySelector("#transfer-controls");
+  if (gameMode !== "transfer") {
+    root.replaceChildren();
+    return;
+  }
   const teams = [...allTeams].sort((a, b) => a.localeCompare(b, "ko"));
+  const { season, leagueGroups } = progress;
   const started = leagueGroups.length > 0;
   const availability = leagueElement("p", started
     ? `${season}년차 이적 기간이 끝났어요. 다음 시즌을 시작하면 조별리그 전까지 이적할 수 있어요.`

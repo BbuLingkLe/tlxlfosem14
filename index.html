@@ -4,29 +4,50 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101814">
-<title>더 클라시커 | 전국대회 조 추첨</title>
-<link rel="stylesheet" href="style.css?v=958e124c16">
+<title>더 클라시커 | 전국 고교 축구대회</title>
+<link rel="stylesheet" href="style.css?v=4670e28603">
 <script src="teams.js?v=0d81b5b" defer></script>
 <script src="rosters.js?v=948d495aac" defer></script>
-<script src="transfers.js?v=988704b2ce" defer></script>
+<script src="transfers.js?v=86b05496e9" defer></script>
 <script src="players.js?v=0b6295069c" defer></script>
-<script src="league.js?v=684b688d50" defer></script>
+<script src="league.js?v=45b1780457" defer></script>
 <script src="archive.js?v=63b3f91ca5" defer></script>
-<script src="app.js?v=c95b4e632c" defer></script>
+<script src="app.js?v=d77401cb63" defer></script>
 </head>
 <body>
 <header><div class="wrap masthead"><div class="brand"><span class="mark" aria-hidden="true">✦</span> THE CLASICO</div><span class="edition">전국 고교 축구대회</span></div></header>
 <main class="wrap">
-  <nav class="section-nav" aria-label="대회 화면">
-    <button type="button" data-open-screen="draw" aria-controls="draw-section" aria-pressed="true">추첨</button>
+  <section id="game-modes" class="hero" aria-labelledby="game-modes-title">
+    <div class="pitch" aria-hidden="true"><i></i></div>
+    <h1 id="game-modes-title" tabindex="-1">플레이 <em>모드 선택</em></h1>
+    <p class="intro">두 모드에서 내 추첨, 원작 편성, test를 선택할 수 있어요.</p>
+    <div class="game-mode-options">
+      <button type="button" class="game-mode-option" data-select-game-mode="normal" aria-labelledby="normal-mode-name" aria-describedby="normal-mode-description">
+        <strong id="normal-mode-name">일반 모드</strong>
+        <span id="normal-mode-description">선수들이 기존 소속팀으로 대회에 출전해요.</span>
+        <span class="game-mode-arrow" aria-hidden="true">→</span>
+      </button>
+      <button type="button" class="game-mode-option" data-select-game-mode="transfer" aria-labelledby="transfer-mode-name" aria-describedby="transfer-mode-description">
+        <strong id="transfer-mode-name">이적 모드</strong>
+        <span id="transfer-mode-description">조별리그 시작 전에 선수를 다른 학교로 이적시킬 수 있어요.</span>
+        <span class="game-mode-arrow" aria-hidden="true">→</span>
+      </button>
+    </div>
+  </section>
+  <div id="game-mode-bar" class="game-mode-bar" hidden>
+    <strong id="current-game-mode"></strong>
+    <button type="button" id="open-game-modes" aria-controls="game-modes">모드 선택</button>
+  </div>
+  <nav class="section-nav" aria-label="대회 화면" hidden>
+    <button type="button" data-open-screen="draw" aria-controls="draw-section" aria-pressed="false">추첨</button>
     <button type="button" data-open-screen="groups" aria-controls="groups-screen" aria-pressed="false">조 편성</button>
     <button type="button" data-open-screen="league" aria-controls="league" aria-pressed="false" disabled>조별리그</button>
     <button type="button" data-open-screen="knockout" aria-controls="knockout" aria-pressed="false" disabled>토너먼트</button>
     <button type="button" data-open-screen="rankings" aria-controls="rankings-screen" aria-pressed="false" disabled>순위</button>
     <button type="button" data-open-screen="history" aria-controls="season-history" aria-pressed="false" disabled>시즌 기록</button>
-    <button type="button" data-open-screen="transfers" aria-controls="transfers-screen" aria-pressed="false">이적</button>
+    <button type="button" data-open-screen="transfers" aria-controls="transfers-screen" aria-pressed="false" hidden>이적</button>
   </nav>
-  <section id="draw-section" class="hero screen" aria-labelledby="title" data-screen="draw">
+  <section id="draw-section" class="hero screen" aria-labelledby="title" data-screen="draw" hidden>
     <div class="pitch" aria-hidden="true"><i></i></div>
     <p class="eyebrow">THE CLASICO &nbsp; / &nbsp; <span id="season-label">1년차 / 10년</span></p>
     <h1 id="title" tabindex="-1">전국대회 <em>조 추첨</em></h1>
@@ -113,7 +134,7 @@
     <ol id="season-winners"></ol>
   </section>
   <section id="transfers-screen" class="screen" aria-labelledby="transfers-title" data-screen="transfers" hidden>
-    <h2 id="transfers-title" tabindex="-1">이적 모드</h2>
+    <h2 id="transfers-title" tabindex="-1">선수 이적</h2>
     <div id="transfer-controls"></div>
   </section>
   <div id="groups-screen" class="layout screen" aria-labelledby="group-title" data-screen="groups" hidden>
