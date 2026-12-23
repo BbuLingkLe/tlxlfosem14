@@ -5,15 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101814">
 <title>더 클라시커 | 전국 고교 축구대회</title>
-<link rel="stylesheet" href="style.css?v=3c693dfb7f">
+<link rel="stylesheet" href="style.css?v=58ead8e507">
 <script src="teams.js?v=0d81b5b" defer></script>
 <script src="rosters.js?v=948d495aac" defer></script>
-<script src="transfers.js?v=d956978c8d" defer></script>
+<script src="transfers.js?v=60fdfe25f2" defer></script>
 <script src="transfer-view.js?v=b906ba8d78" defer></script>
-<script src="players.js?v=0bb168cd50" defer></script>
-<script src="league.js?v=2379924f3e" defer></script>
+<script src="players.js?v=7817f14625" defer></script>
+<script src="league.js?v=3b6778b11e" defer></script>
 <script src="archive.js?v=63b3f91ca5" defer></script>
-<script src="app.js?v=4ae564bb18" defer></script>
+<script src="squad-view.js?v=6f5eaced4c" defer></script>
+<script src="app.js?v=53a4d0a716" defer></script>
 </head>
 <body>
 <header><div class="wrap masthead"><div class="brand"><span class="mark" aria-hidden="true">✦</span> THE CLASICO</div><span class="edition">전국 고교 축구대회</span></div></header>
@@ -45,6 +46,7 @@
     <button type="button" data-open-screen="league" aria-controls="league" aria-pressed="false" disabled>조별리그</button>
     <button type="button" data-open-screen="knockout" aria-controls="knockout" aria-pressed="false" disabled>토너먼트</button>
     <button type="button" data-open-screen="rankings" aria-controls="rankings-screen" aria-pressed="false" disabled>순위</button>
+    <button type="button" data-open-screen="squads" aria-controls="squads-screen" aria-pressed="false">선수단</button>
     <button type="button" data-open-screen="history" aria-controls="season-history" aria-pressed="false" disabled>시즌 기록</button>
     <button type="button" data-open-screen="transfers" aria-controls="transfers-screen" aria-pressed="false" hidden>이적 기간</button>
     <button type="button" data-open-screen="champions" aria-controls="champions-screen" aria-pressed="false">우승 기록</button>
@@ -132,6 +134,17 @@
       </div>
       <div id="ranking-table"></div>
     </section>
+  </section>
+  <section id="squads-screen" class="screen" aria-labelledby="squads-title" data-screen="squads" hidden>
+    <h2 id="squads-title" tabindex="-1">선수단</h2>
+    <div id="squad-list">
+      <div class="league-controls">
+        <label for="squad-team">학교 선택</label>
+        <select id="squad-team" aria-controls="squad-roster"></select>
+      </div>
+      <div id="squad-roster" class="squad-roster"></div>
+    </div>
+    <section id="squad-profile" aria-labelledby="squad-player-name" hidden></section>
   </section>
   <section id="season-history" class="screen" aria-labelledby="season-history-title" data-screen="history" hidden>
     <h2 id="season-history-title" tabindex="-1">시즌 기록</h2>

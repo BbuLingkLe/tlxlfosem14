@@ -29,7 +29,7 @@ const drawEarlyRoundsBonuses = new Map([
   ["서울 태양고", 5.14]
 ]);
 const drawFinalRoundsBonuses = new Map([
-  [hyesin, 1.20],
+  [hyesin, 1.10],
   ["경기 혜강공고", 0.10],
   ["서울 중앙고", -0.89],
   ["서울 한빛고", -0.12],
@@ -163,13 +163,20 @@ function matchScoringRates(home, away) {
   ];
 }
 
-function scoreForWinner(rates, homeWins, allowDraw) {
+function scoreForWinner(home, away, homeWins, allowDraw) {
+  const rates = matchScoringRates(home, away);
   const [winnerRate, loserRate] = homeWins ? rates : [rates[1], rates[0]];
   const first = goals(winnerRate);
   // An upset should not give the weaker attack the stronger team's scoring rate.
   const second = goals(Math.min(winnerRate, loserRate));
   const low = Math.min(first, second);
-  const high = Math.max(first, second, allowDraw ? low : low + 1);
+  let high = Math.max(first, second, allowDraw ? low : low + 1);
+  const winner = homeWins ? home : away;
+  const margin = high - low;
+  if (winner === hyesin && margin > 3) {
+    // Preserve the three-goal margin and soften the goals beyond it.
+    high = low + 3 + Math.floor((margin - 3) / 5);
+  }
   return homeWins ? [high, low] : [low, high];
 }
 
@@ -184,12 +191,11 @@ function playMatch(match) {
   }
 
   const roll = Math.random();
-  const rates = matchScoringRates(match.home, match.away);
   if (roll >= homeWin && roll < homeWin + drawChance) {
-    const tiedGoals = goals(Math.min(...rates));
+    const tiedGoals = goals(Math.min(...matchScoringRates(match.home, match.away)));
     match.score = [tiedGoals, tiedGoals];
   } else {
-    match.score = scoreForWinner(rates, roll < homeWin, false);
+    match.score = scoreForWinner(match.home, match.away, roll < homeWin, false);
   }
 }
 
@@ -251,7 +257,7 @@ function planStoryboardMatches(group, qualifiers) {
   for (const match of matches) {
     const homeQualifies = qualified.has(match.home);
     if (homeQualifies !== qualified.has(match.away)) {
-      match.score = scoreForWinner(matchScoringRates(match.home, match.away), homeQualifies, false);
+      match.score = scoreForWinner(match.home, match.away, homeQualifies, false);
     }
   }
   return rounds;
@@ -268,7 +274,7 @@ function knockoutMatch(home, away, stage) {
   const homeWins = Math.random() < teamWinChance(home, away, stage);
   return {
     home, away,
-    score: scoreForWinner(matchScoringRates(home, away), homeWins, true),
+    score: scoreForWinner(home, away, homeWins, true),
     winner: homeWins ? home : away
   };
 }

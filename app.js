@@ -27,7 +27,8 @@ function createGameProgress() {
     selectedLeagueRound: 0,
     selectedKnockoutStage: 0,
     selectedHistoryYear: 0,
-    selectedRankingView: "players"
+    selectedRankingView: "players",
+    squadTeam: coachTeam
   };
 }
 
@@ -113,6 +114,7 @@ function renderScreens() {
     rankings: started,
     history: progress.seasonResults.length > 0,
     transfers: gameMode === "transfer",
+    squads: true,
     champions: true
   };
   if (!available[progress.activeScreen]) progress.activeScreen = "draw";
@@ -131,6 +133,7 @@ function showScreen(name) {
   renderScreens();
   if (progress.activeScreen === "transfers") renderTransfers();
   if (progress.activeScreen === "history") renderSeasonHistory();
+  if (progress.activeScreen === "squads") renderSquads();
   if (progress.activeScreen === "champions") renderChampions();
   const screen = screens.find(screen => screen.dataset.screen === progress.activeScreen);
   window.scrollTo(0, 0);

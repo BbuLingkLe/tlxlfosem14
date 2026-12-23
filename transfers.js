@@ -72,7 +72,8 @@ function planTransferWindow(result) {
     if (!candidates.length) break;
 
     const { source, target, player } = drawTransfer(candidates);
-    moves.push({ name: player.name, position: player.position, source: source.team, target: target.team });
+    const originalTeam = getPlayerOrigin(source.team, player.name);
+    moves.push({ name: player.name, position: player.position, source: source.team, target: target.team, originalTeam });
     movedPlayers.add(player);
     source.released = true;
     source.players.splice(source.players.indexOf(player), 1);

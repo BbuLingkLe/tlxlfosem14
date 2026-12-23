@@ -118,24 +118,83 @@ function playerKey(player) {
   return `${player.team}|${player.name}`;
 }
 
+function matchPlayerRating(match, player) {
+  const side = player.team === match.home ? 0 : 1;
+  const conceded = match.score[1 - side];
+  const result = Math.sign(match.score[side] - conceded);
+  const defends = player.position === "GK" || player.position === "DF";
+  const defendingPenalty = defends ? 0.12 * Math.min(conceded, 4) * player.minutesPlayed / 90 : 0;
+  return Math.max(1, Math.min(10, 6 + 0.28 * player.impact + 0.2 * result - defendingPenalty));
+}
+
 function collectPlayerTotals(matches) {
   const players = new Map();
-  for (const { playerStats } of matches) {
+  for (const match of matches) {
+    const { playerStats } = match;
     for (const matchRecord of playerStats.performance) {
       const key = playerKey(matchRecord);
-      const { team, name, position, isSlot, storyAbility, goals, assists, cleanSheets } = matchRecord;
+      const { team, name, position, isSlot, storyAbility, originalTeam, goals, assists, cleanSheets } = matchRecord;
       const record = players.get(key) ?? {
-        team, name, position, isSlot, storyAbility, played: 0, goals: 0, assists: 0, cleanSheets: 0, mvpCount: 0
+        team, name, position, isSlot, storyAbility, originalTeam,
+        played: 0, goals: 0, assists: 0, cleanSheets: 0, mvpCount: 0,
+        minutes: 0, ratingSum: 0, ratedMatches: 0
       };
       record.played++;
       record.goals += goals;
       record.assists += assists;
       record.cleanSheets += cleanSheets;
       record.mvpCount += Number(key === playerKey(playerStats.mvp));
+      if (!isSlot) {
+        record.minutes += matchRecord.minutesPlayed;
+        record.ratingSum += matchPlayerRating(match, matchRecord);
+        record.ratedMatches++;
+      }
       players.set(key, record);
     }
   }
   return players;
+}
+
+function getPlayerProfile(player) {
+  const emptyStats = () => ({ played: 0, goals: 0, assists: 0, minutes: 0, mvpCount: 0, ratingSum: 0, ratedMatches: 0 });
+  const current = emptyStats();
+  const career = emptyStats();
+  const transfers = [];
+  const origin = player.originalTeam ?? player.team;
+  let school = origin;
+  const matchesPlayer = (record, recordSchool) => !record.isSlot && record.name === player.name
+    && (record.originalTeam ? record.originalTeam === origin : recordSchool === school);
+  function addStats(total, record) {
+    if (!record) return;
+    for (const field of Object.keys(total)) total[field] += record[field] ?? 0;
+  }
+
+  if (!player.isSlot && progress) {
+    for (const [index, result] of progress.seasonResults.entries()) {
+      const season = index + 1;
+      const archived = result.players?.find(record => matchesPlayer(record, record.team));
+      const needsMatchRecords = !result.players || (archived && archived.ratedMatches === undefined);
+      const record = needsMatchRecords && result.matchRounds
+        ? collectPlayerTotals(result.matchRounds.flatMap(round => round.matches)).get(playerKey({ team: school, name: player.name }))
+        : archived;
+      addStats(season === progress.season ? current : career, record);
+      for (const move of result.transfers ?? []) {
+        if (matchesPlayer(move, move.source)) {
+          transfers.push({ season, source: move.source, target: move.target, pending: season === progress.season });
+          school = move.target;
+        }
+      }
+    }
+    if (!progress.seasonResults[progress.season - 1]) {
+      const live = collectPlayerTotals(playedMatchRounds().flat()).get(playerKey(player));
+      if (live && matchesPlayer(live, live.team)) addStats(current, live);
+    }
+  }
+  addStats(career, current);
+  const displayStats = ({ ratingSum, ratedMatches, ...stats }) => ({
+    ...stats, rating: ratedMatches ? ratingSum / ratedMatches : null
+  });
+  return { current: displayStats(current), career: displayStats(career), transfers };
 }
 
 function tournamentAwards(players) {

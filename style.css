@@ -21,8 +21,8 @@ header { border-bottom: 1px solid var(--line); }
 .game-mode-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; }
 .game-mode-bar strong { color: var(--lime); font-size: 13px; }
 .game-mode-bar button { min-height: 42px; }
-.section-nav { --nav-columns: 7; position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: repeat(var(--nav-columns), minmax(0, 1fr)); gap: 3px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--page); }
-.section-nav[data-game-mode="transfer"] { --nav-columns: 8; }
+.section-nav { --nav-columns: 8; position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: repeat(var(--nav-columns), minmax(0, 1fr)); gap: 3px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--page); }
+.section-nav[data-game-mode="transfer"] { --nav-columns: 9; }
 .section-nav button { min-height: 42px; padding: 6px 3px; border-color: transparent; background: transparent; white-space: nowrap; }
 .section-nav button[aria-pressed=true], .touch-options button[aria-pressed=true], .player-ranking-tabs button[aria-pressed=true] { border-color: var(--lime); color: var(--lime); background: #263729; }
 .screen { margin-top: 16px; }
@@ -90,7 +90,7 @@ summary span { float: right; color: var(--muted); font-weight: 500; }
   .masthead { height: 54px; }
 }
 
-:is(#league, #knockout, #rankings-screen, #season-history, #transfers-screen, #champions-screen) { margin: 16px 0 26px; padding: 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+:is(#league, #knockout, #rankings-screen, #squads-screen, #season-history, #transfers-screen, #champions-screen) { margin: 16px 0 26px; padding: 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
 .league-header, .league-controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .league-header { justify-content: space-between; }
 #league-status, .league-rules { margin: 6px 0; color: var(--muted); font-size: 13px; }
@@ -111,7 +111,7 @@ summary span { float: right; color: var(--muted); font-weight: 500; }
 .qualifier-pools h4, .bracket-title { margin: 0 0 6px; color: var(--lime); font-size: 13px; }
 .qualifier-pools li { padding: 3px 0; font-size: 12px; }
 @media (max-width: 740px) {
-  :is(#league, #knockout, #rankings-screen, #season-history, #transfers-screen, #champions-screen) { padding: 13px; }
+  :is(#league, #knockout, #rankings-screen, #squads-screen, #season-history, #transfers-screen, #champions-screen) { padding: 13px; }
   .league-details { grid-template-columns: 1fr; }
 }
 
@@ -184,8 +184,9 @@ summary span { float: right; color: var(--muted); font-weight: 500; }
 #league-qualified, #season-end details { margin-top: 12px; }
 #league-qualified-pools { padding: 0 12px 10px; }
 #team-ranking-title { margin: 12px 0 6px; }
-@media (max-width: 560px) {
-  .section-nav, .section-nav[data-game-mode="transfer"] { --nav-columns: 4; }
+@media (max-width: 600px) {
+  .section-nav { --nav-columns: 4; }
+  .section-nav[data-game-mode="transfer"] { --nav-columns: 3; }
   .section-nav [data-open-screen="champions"] { grid-column: -2 / -1; }
 }
 
@@ -232,4 +233,28 @@ summary span { float: right; color: var(--muted); font-weight: 500; }
 #transfer-next-action button, #open-transfer-window { min-height: 42px; }
 @media (max-width: 450px) {
   .transfer-list li { grid-template-columns: 1fr; }
+}
+
+#squad-team { min-height: 42px; max-width: 100%; }
+.squad-roster { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.squad-position { min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--page); }
+.squad-position h3 { margin: 0 0 8px; font-size: 14px; }
+.squad-position ul { display: grid; gap: 5px; }
+.squad-member { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px; width: 100%; min-height: 44px; padding: 7px; text-align: left; }
+.squad-member small { color: var(--lime); font-variant-numeric: tabular-nums; }
+.squad-vacancy { padding: 8px 5px; color: var(--muted); font-size: 12px; }
+#squad-profile { max-width: 720px; margin-top: 12px; }
+#squad-profile h3 { margin: 10px 0 3px; }
+#squad-profile h4 { margin: 0 0 8px; font-size: 16px; }
+.squad-profile-back { min-height: 42px; }
+.squad-bio { display: flex; flex-wrap: wrap; gap: 5px 9px; align-items: center; }
+.squad-bio strong { color: var(--lime); }
+.squad-stats { width: 100%; margin-top: 12px; border-collapse: collapse; font-size: 13px; }
+.squad-stats :is(th, td) { padding: 7px 4px; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
+.squad-stats :is(th, td):first-child { text-align: left; }
+.squad-stats thead th { color: var(--muted); }
+.squad-transfer-time { display: grid; gap: 3px; }
+.squad-transfer-time small { color: var(--muted); }
+@media (min-width: 850px) {
+  .squad-roster { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
