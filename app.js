@@ -51,7 +51,8 @@ function renderScreens() {
     league: started,
     knockout: started && roundsPlayed === pairings.length,
     rankings: started,
-    history: seasonResults.length > 0
+    history: seasonResults.length > 0,
+    transfers: true
   };
   if (!available[activeScreen]) activeScreen = "draw";
   for (const screen of screens) screen.hidden = screen.dataset.screen !== activeScreen;
@@ -65,6 +66,7 @@ function renderScreens() {
 function showScreen(name) {
   activeScreen = name;
   renderScreens();
+  if (activeScreen === "transfers") renderTransfers();
   const screen = screens.find(screen => screen.dataset.screen === activeScreen);
   window.scrollTo(0, 0);
   document.getElementById(screen.getAttribute("aria-labelledby") ?? "group-title").focus({ preventScroll: true });
@@ -397,15 +399,7 @@ function renderSeasonPlacements(entry) {
   const frame = document.createElement("div");
   frame.className = "season-ranking";
   const labels = new Map([[4, "우승"], [3, "준우승"], [2.5, "3위"], [2, "4강"], [1, "8강"], [0.5, "16강"], [0, "조별리그"]]);
-  const records = new Map(entry.ranking.map(team => [team, [0, 0, 0]]));
-  for (const { matches } of entry.matchRounds) {
-    for (const { home, away, score } of matches) {
-      const [homeGoals, awayGoals] = score;
-      const homeOutcome = homeGoals > awayGoals ? 0 : homeGoals < awayGoals ? 2 : 1;
-      records.get(home)[homeOutcome]++;
-      records.get(away)[2 - homeOutcome]++;
-    }
-  }
+  const records = collectTeamRecords(entry);
   const table = createRankingTable("대회 최종 순위", ["순위", "학교", "대회 성적", "승·무·패"]);
   const body = table.createTBody();
   const teams = [...entry.ranking].sort((a, b) => entry.finishes.get(b) - entry.finishes.get(a));
@@ -415,7 +409,8 @@ function renderSeasonPlacements(entry) {
     if (index > 0 && finish !== entry.finishes.get(teams[index - 1])) place = index + 1;
     const unresolved = entry.mode === "test" && finish === 2;
     const outcome = finish === 2 && !unresolved ? "3·4위전 패" : labels.get(finish);
-    appendRankingRow(body, team, [unresolved ? "—" : `${place}위`, team, outcome, records.get(team).join("–")]);
+    const { wins, draws, losses } = records.get(team);
+    appendRankingRow(body, team, [unresolved ? "—" : `${place}위`, team, outcome, [wins, draws, losses].join("–")]);
   });
   renderPagedTable(frame, table);
   const note = entry.mode === "test"
@@ -436,6 +431,7 @@ function renderSeasonArchive(entry, index) {
   const views = [
     ["시즌말 랭킹", () => renderSeasonRanking(entry, index)],
     ["대회 순위", () => renderSeasonPlacements(entry)],
+    ["팀 기록", () => renderSeasonTeams(entry)],
     ["경기 기록", () => renderSeasonMatches(entry.matchRounds)],
     ["선수 기록", () => renderSeasonPlayers(entry.players, entry.ranking)],
     ["개인상", () => renderAwards(entry.awards)]

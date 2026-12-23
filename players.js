@@ -11,20 +11,24 @@ const storyPlayerAbilities = new Map([
 ].flatMap(([ability, names]) => names.map(name => [name, ability])));
 
 function playerAbility(player) {
-  return player.storyAbility ?? (standoutPlayers.get(player.team)?.includes(player.name) ? 50 : 40);
+  const school = player.originalTeam ?? player.team;
+  return player.storyAbility ?? (standoutPlayers.get(school)?.includes(player.name) ? 50 : 40);
+}
+
+function getStoryAbility(team, name) {
+  // 문보민의 하늘색 등급은 혜신외고 이적 후 명단에 해당한다.
+  return name === "문보민" && team === "경남 부산고" ? undefined : storyPlayerAbilities.get(name);
 }
 
 function selectLineup(team) {
-  const roster = recordedRosters[team] ?? {};
+  const roster = getCurrentRoster(team);
   const starters = [];
   const bench = [];
   for (const [position, count] of Object.entries(formation)) {
     const names = roster[position] ?? [];
     const players = names.map(name => {
-      // 문보민의 하늘색 등급은 혜신외고 이적 후 명단에 해당한다.
-      const beforeTransfer = name === "문보민" && team === "경남 부산고";
-      const storyAbility = beforeTransfer ? undefined : storyPlayerAbilities.get(name);
-      return { team, name, position, storyAbility };
+      const originalTeam = getPlayerOrigin(team, name);
+      return { team, name, position, originalTeam, storyAbility: getStoryAbility(team, name) };
     });
     const ordered = shuffled(players).sort((a, b) => playerAbility(b) - playerAbility(a));
     for (let index = names.length; index < count; index++) {

@@ -71,3 +71,80 @@ function renderSeasonMatches(rounds) {
   showPage();
   return archive;
 }
+
+function collectTeamRecords(entry) {
+  const records = new Map();
+  function teamRecord(team) {
+    if (!records.has(team)) {
+      records.set(team, { played: 0, wins: 0, draws: 0, losses: 0, scored: 0, conceded: 0, difference: 0 });
+    }
+    return records.get(team);
+  }
+  function recordResult(team, scored, conceded) {
+    const record = teamRecord(team);
+    record.played++;
+    record.scored += scored;
+    record.conceded += conceded;
+    record.difference += scored - conceded;
+    if (scored > conceded) record.wins++;
+    else if (scored < conceded) record.losses++;
+    else record.draws++;
+  }
+  for (const team of entry.ranking ?? []) teamRecord(team);
+  for (const { matches } of entry.matchRounds ?? []) {
+    for (const { home, away, score } of matches) {
+      if (!score) continue;
+      recordResult(home, score[0], score[1]);
+      recordResult(away, score[1], score[0]);
+    }
+  }
+  return records;
+}
+
+function renderSeasonTeams(entry) {
+  const archive = leagueElement("section", "", "season-team-records");
+  const records = collectTeamRecords(entry);
+  const selector = document.createElement("select");
+  const all = leagueElement("option", "전체 학교");
+  all.value = "";
+  selector.append(all);
+  const schools = [...records.keys()].sort((a, b) => a.localeCompare(b, "ko"));
+  selector.append(...schools.map(team => leagueElement("option", team)));
+  const label = leagueElement("label", "학교 ");
+  label.append(selector);
+  const filters = leagueElement("div", "", "league-controls");
+  filters.append(label);
+  const summary = leagueElement("div", "", "season-ranking");
+  const fixtures = leagueElement("div", "", "season-team-fixtures");
+  archive.append(filters, summary, fixtures);
+
+  function showTeam() {
+    const selected = selector.value;
+    const table = createRankingTable("시즌 팀 기록", ["학교", "경기", "승·무·패", "득점", "실점", "득실"]);
+    const body = table.createTBody();
+    for (const [team, record] of records) {
+      if (selected && team !== selected) continue;
+      const { played, wins, draws, losses, scored, conceded, difference } = record;
+      appendRankingRow(body, team, [
+        team, played, [wins, draws, losses].join("–"), scored, conceded,
+        difference > 0 ? `+${difference}` : difference
+      ]);
+    }
+    renderPagedTable(summary, table);
+    summary.append(leagueElement("p", "승·무·패는 경기 스코어 기준이에요.", "league-rules"));
+    fixtures.replaceChildren();
+    if (selected) {
+      const rounds = (entry.matchRounds ?? []).map(({ label, matches }) => ({
+        label, matches: matches.filter(({ home, away, score }) => score && (home === selected || away === selected))
+      })).filter(({ matches }) => matches.length);
+      if (rounds.length) {
+        const details = document.createElement("details");
+        details.append(leagueElement("summary", "팀 경기 기록"), renderSeasonMatches(rounds));
+        fixtures.append(details);
+      }
+    }
+  }
+  selector.addEventListener("change", showTeam);
+  showTeam();
+  return archive;
+}

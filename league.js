@@ -103,8 +103,13 @@ function drawKnockoutRating(team, bonuses) {
   const currentStrength = (standoutPlayers.get(team)?.length ?? 0) * 0.03
     + 0.0025 * previousSeasonStrength(team)
     + schoolPrestige(team)
-    + knockoutStrength(team);
+    + knockoutStrength(team)
+    + transferStrength(team);
   return 4 * currentStrength + (bonuses.get(team) ?? 0);
+}
+
+function limitWinChance(chance) {
+  return Math.max(0.1, Math.min(0.9, chance));
 }
 
 function teamWinChance(home, away, stage) {
@@ -113,13 +118,15 @@ function teamWinChance(home, away, stage) {
     const difference = drawKnockoutRating(away, bonuses) - drawKnockoutRating(home, bonuses);
     return 1 / (1 + Math.exp(difference));
   }
+  const transferBonus = transferStrength(home) - transferStrength(away);
   if (home === hyesin || away === hyesin) {
-    return home === hyesin ? hyesinWinChance : 1 - hyesinWinChance;
+    const chance = home === hyesin ? hyesinWinChance : 1 - hyesinWinChance;
+    return limitWinChance(chance + transferBonus);
   }
   if (stage === 1 && (home === coachTeam || away === coachTeam)) {
     const opponent = home === coachTeam ? away : home;
     const chance = quarterfinalChance(ranks.get(opponent) ?? Infinity);
-    return home === coachTeam ? chance : 1 - chance;
+    return limitWinChance((home === coachTeam ? chance : 1 - chance) + transferBonus);
   }
 
   const homeStandouts = standoutPlayers.get(home)?.length ?? 0;
@@ -130,8 +137,7 @@ function teamWinChance(home, away, stage) {
   const knockoutBonus = stage === undefined ? 0 : knockoutStrength(home) - knockoutStrength(away);
   const favoriteDifference = Number(drawEarlyRoundsBonuses.has(home)) - Number(drawEarlyRoundsBonuses.has(away));
   const groupBonus = leagueMode === "draw" && stage === undefined ? drawGroupFavoriteBonus * favoriteDifference : 0;
-  const chance = 0.5 + playerBonus + rankBonus + prestigeBonus + knockoutBonus + groupBonus;
-  return Math.max(0.1, Math.min(0.9, chance));
+  return limitWinChance(0.5 + playerBonus + rankBonus + prestigeBonus + knockoutBonus + groupBonus + transferBonus);
 }
 
 function scoreForWinner(homeWins, allowDraw) {
