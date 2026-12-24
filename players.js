@@ -2,31 +2,43 @@ const formation = { GK: 1, DF: 4, MF: 3, FW: 3 };
 const positionNames = { GK: "골키퍼", DF: "수비수", MF: "미드필더", FW: "공격수" };
 const scoringWeights = { GK: 0, DF: 1, MF: 3, FW: 7 };
 const assistWeights = { GK: 0, DF: 2, MF: 7, FW: 4 };
-const storyPlayerAbilities = new Map([
-  [100, ["조현우"]],
-  [85, ["조유찬"]],
-  [75, ["이승준", "함승민", "눈보라", "문재혁", "유담혜", "최하루", "문보민", "이강지", "성유빈"]],
-  [68, ["김성우"]],
-  [60, ["송해인", "송해강", "윤도영", "차이현", "류시온", "권이안"]]
-].flatMap(([ability, names]) => names.map(name => [name, ability])));
+const colorTierAbilities = {
+  inago: 82,
+  sky: 75,
+  white: 60,
+  miracle: 55,
+  blueEmphasis: 53,
+  skin: 50,
+  purple: 50,
+  blueBold: 46,
+  yellow: 46,
+  blue: 44,
+  green: 42,
+  pink: 41
+};
+const individualPlayerAbilities = {
+  "강원 혜신외고": { 조현우: 100, 조유찬: 85 },
+  "서울 한빛고": { 김성우: 68 }
+};
 
 function playerAbility(player) {
   const school = player.originalTeam ?? player.team;
   return player.storyAbility ?? (standoutPlayers.get(school)?.includes(player.name) ? 50 : 40);
 }
 
-function getStoryAbility(team, name) {
+function getStoryAbility(team, name, originalTeam = team) {
   // 문보민의 하늘색 등급은 혜신외고 이적 후 명단에 해당한다.
-  return name === "문보민" && team === "경남 부산고" ? undefined : storyPlayerAbilities.get(name);
+  const tierTeam = name === "문보민" && originalTeam === "경남 부산고" && team === hyesin ? team : originalTeam;
+  const tier = recordedPlayerTiers[tierTeam]?.[name];
+  return individualPlayerAbilities[originalTeam]?.[name] ?? colorTierAbilities[tier];
 }
 
 function getPositionPlayers(team, position) {
   const names = getCurrentRoster(team)[position] ?? [];
-  return names.map(name => ({
-    team, name, position,
-    originalTeam: getPlayerOrigin(team, name),
-    storyAbility: getStoryAbility(team, name)
-  }));
+  return names.map(name => {
+    const originalTeam = getPlayerOrigin(team, name);
+    return { team, name, position, originalTeam, storyAbility: getStoryAbility(team, name, originalTeam) };
+  });
 }
 
 function selectLineup(team) {

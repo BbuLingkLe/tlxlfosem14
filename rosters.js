@@ -183,3 +183,106 @@ const recordedRosters = {
     ]
   }
 };
+
+const recordedPlayerTiers = {
+  "서울 중앙고": {
+    "문재혁": "inago",
+    "최준영": "yellow",
+    "윤준호": "green",
+    "배호준": "green",
+    "김영재": "yellow",
+    "차이현": "white",
+    "문태윤": "yellow",
+    "류시온": "white",
+    "서우빈": "yellow",
+    "문지훈": "green",
+    "임태건": "green"
+  },
+  "서울 삼성공고": {
+    "강창진": "yellow",
+    "우명한": "yellow",
+    "차승진": "yellow",
+    "오상한": "yellow",
+    "김범석": "yellow"
+  },
+  "강원 혜신외고": {
+    "류도현": "purple",
+    "성수호": "skin",
+    "최종인": "skin",
+    "눈보라": "inago",
+    "이승준": "inago",
+    "유담혜": "sky",
+    "이태성": "green",
+    "최하루": "sky",
+    "송해강": "white",
+    "송해인": "white",
+    "문보민": "sky",
+    "윤도영": "white",
+    "이강지": "sky",
+    "백민호": "purple",
+    "성유빈": "sky"
+  },
+  "서울 남산고": {
+    "손주태": "green",
+    "강지찬": "green",
+    "서승현": "green",
+    "임시우": "green",
+    "민태영": "green",
+    "류영재": "green",
+    "이찬후": "green"
+  },
+  "경남 부산고": {
+    "양안진": "yellow",
+    "문보민": "purple",
+    "최강찬": "yellow"
+  },
+  "서울 태양고": {
+    "우규범": "green",
+    "노현진": "green",
+    "김희태": "green",
+    "양도윤": "green",
+    "박지수": "green",
+    "김기성": "green",
+    "배정우": "green",
+    "박지원": "purple",
+    "김도율": "green",
+    "한태양": "miracle",
+    "김재유": "green",
+    "류재성": "green",
+    "이석민": "green",
+    "박성준": "green",
+    "김강훈": "green",
+    "오태준": "green"
+  },
+  "경기 혜강공고": {
+    "안찬호": "purple",
+    "류도훈": "green",
+    "강상윤": "green",
+    "김영권": "purple",
+    "강서진": "purple",
+    "정우성": "miracle",
+    "남궁연": "miracle",
+    "성진우": "miracle",
+    "최민준": "purple",
+    "백윤호": "skin",
+    "함승민": "inago",
+    "강백호": "skin"
+  },
+  "서울 한빛고": {
+    "문현무": "blueBold",
+    "김동진": "blue",
+    "차혜성": "blue",
+    "김하준": "blueEmphasis",
+    "권이안": "white",
+    "이진영": "blueEmphasis",
+    "김민호": "blue",
+    "이서하": "blueEmphasis",
+    "서유겸": "blueEmphasis",
+    "신동윤": "blueEmphasis",
+    "박석": "blueBold",
+    "유준희": "blue",
+    "김재원": "blueBold",
+    "이유현": "miracle",
+    "김태민": "blue"
+  }
+};
