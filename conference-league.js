@@ -65,8 +65,9 @@ function conferenceStandings(state, conferenceIndex) {
 
 function conferenceTeamRating(team) {
   const { attack, defense } = lineupScoringRatings(team);
+  const leagueAdjustment = team === hyesin ? -0.20 : 0;
   return 0.035 * (attack - 40) + 0.025 * (defense - 40)
-    + 0.032 * previousSeasonStrength(team) + 5 * schoolPrestige(team);
+    + 0.032 * previousSeasonStrength(team) + 5 * schoolPrestige(team) + leagueAdjustment;
 }
 
 function playConferenceMatch(match, playoff) {
