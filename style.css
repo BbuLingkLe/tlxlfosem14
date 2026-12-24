@@ -23,6 +23,7 @@ header { border-bottom: 1px solid var(--line); }
 .game-mode-bar button { min-height: 42px; }
 .section-nav { --nav-columns: 8; position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: repeat(var(--nav-columns), minmax(0, 1fr)); gap: 3px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--page); }
 .section-nav[data-game-mode="transfer"] { --nav-columns: 9; }
+.section-nav[data-game-mode="league"] { --nav-columns: 6; }
 .section-nav button { min-height: 42px; padding: 6px 3px; border-color: transparent; background: transparent; white-space: nowrap; }
 .section-nav button[aria-pressed=true], .touch-options button[aria-pressed=true], .player-ranking-tabs button[aria-pressed=true] { border-color: var(--lime); color: var(--lime); background: #263729; }
 .screen { margin-top: 16px; }
@@ -44,7 +45,7 @@ button:disabled { opacity: .45; cursor: default; }
 .primary { background: var(--lime); color: #15200d; border-color: var(--lime); min-width: 122px; }
 .primary span { margin-left: 7px; }
 .quiet { border-color: transparent; background: transparent; }
-.game-mode-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; max-width: 880px; }
+.game-mode-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; max-width: 960px; }
 .game-mode-option { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; row-gap: 5px; min-height: 100px; padding: 16px; text-align: left; }
 .game-mode-option strong { font-size: 19px; align-self: end; }
 .game-mode-option span:not(.game-mode-arrow) { color: var(--muted); line-height: 1.5; font-weight: 500; }
@@ -90,7 +91,7 @@ summary span { float: right; color: var(--muted); font-weight: 500; }
   .masthead { height: 54px; }
 }
 
-:is(#league, #knockout, #rankings-screen, #squads-screen, #season-history, #transfers-screen, #champions-screen) { margin: 16px 0 26px; padding: 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+:is(#league, #knockout, #rankings-screen, #squads-screen, #season-history, #transfers-screen, #champions-screen, #conference-regular, #conference-playoffs) { margin: 16px 0 26px; padding: 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
 .league-header, .league-controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .league-header { justify-content: space-between; }
 #league-status, .league-rules { margin: 6px 0; color: var(--muted); font-size: 13px; }
@@ -111,7 +112,7 @@ summary span { float: right; color: var(--muted); font-weight: 500; }
 .qualifier-pools h4, .bracket-title { margin: 0 0 6px; color: var(--lime); font-size: 13px; }
 .qualifier-pools li { padding: 3px 0; font-size: 12px; }
 @media (max-width: 740px) {
-  :is(#league, #knockout, #rankings-screen, #squads-screen, #season-history, #transfers-screen, #champions-screen) { padding: 13px; }
+  :is(#league, #knockout, #rankings-screen, #squads-screen, #season-history, #transfers-screen, #champions-screen, #conference-regular, #conference-playoffs) { padding: 13px; }
   .league-details { grid-template-columns: 1fr; }
 }
 
@@ -186,7 +187,7 @@ summary span { float: right; color: var(--muted); font-weight: 500; }
 #team-ranking-title { margin: 12px 0 6px; }
 @media (max-width: 600px) {
   .section-nav { --nav-columns: 4; }
-  .section-nav[data-game-mode="transfer"] { --nav-columns: 3; }
+  .section-nav:is([data-game-mode="transfer"], [data-game-mode="league"]) { --nav-columns: 3; }
   .section-nav [data-open-screen="champions"] { grid-column: -2 / -1; }
 }
 
@@ -257,4 +258,35 @@ summary span { float: right; color: var(--muted); font-weight: 500; }
 .squad-transfer-time small { color: var(--muted); }
 @media (min-width: 850px) {
   .squad-roster { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+#conference-regular .primary, #conference-playoffs .primary, #conference-matchday { min-height: 42px; }
+.conference-views { padding-top: 8px; border-top: 1px solid var(--line); }
+.conference-standings-table { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 12px; }
+.conference-standings-table caption { padding: 5px 0 8px; text-align: left; font-weight: 800; font-size: 14px; }
+.conference-standings-table :is(th, td) { padding: 6px 4px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.conference-standings-table :is(th, td):nth-child(2) { text-align: left; white-space: normal; }
+.conference-standings-table thead th { color: var(--muted); }
+.conference-standings-table td:last-child { font-weight: 800; }
+.conference-standings-table tr.conference-bye { background: #2a3927; }
+.conference-standings-table tr.conference-qualified { background: #202d23; }
+.conference-standings-table tr.conference-bye :is(th, td):first-child { color: var(--lime); }
+.conference-status-tag { display: inline-block; margin-inline-start: 5px; color: var(--muted); font-size: 10px; white-space: nowrap; }
+.conference-bye .conference-status-tag { color: var(--lime); }
+.conference-match-list { display: grid; gap: 6px; }
+.conference-match-list > li { min-width: 0; padding: 7px; border: 1px solid var(--line); border-radius: 8px; }
+.conference-match-list > li > span { min-width: 0; overflow-wrap: anywhere; }
+.conference-match-list small { display: block; color: var(--muted); }
+.conference-match-list .match-label { grid-column: 1 / -1; text-align: left; }
+.conference-playoff-group + .conference-playoff-group { margin-top: 16px; }
+.conference-season-end { display: grid; gap: 12px; justify-items: start; margin-top: 15px; }
+.conference-season-end details { width: 100%; }
+#conference-playoff-rounds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#conference-playoff-rounds button { padding-inline: 4px; }
+@media (min-width: 740px) {
+  .conference-match-list { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+@media (max-width: 600px) {
+  #conference-playoff-rounds { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .conference-status-tag { display: block; margin-inline-start: 0; }
 }

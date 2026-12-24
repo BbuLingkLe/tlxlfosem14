@@ -419,6 +419,7 @@ function renderKnockout(leagueComplete) {
 }
 
 function playedMatchRounds() {
+  if (progress.conferenceLeague) return conferencePlayedRounds(progress.conferenceLeague);
   const groupRounds = pairings.slice(0, progress.roundsPlayed).map((_, index) =>
     progress.leagueGroups.flatMap(group => group.rounds[index])
   );

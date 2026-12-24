@@ -1,0 +1,214 @@
+const conferenceViewPreferences = new WeakMap();
+
+function conferenceViewState(state) {
+  let view = conferenceViewPreferences.get(state);
+  if (!view) {
+    view = {
+      conference: state.conferences.findIndex(({ teams }) => teams.includes(coachTeam)),
+      section: "standings",
+      matchday: 0,
+      viewedMatchdayCount: null,
+      playoffRound: 0,
+      viewedPlayoffCount: null
+    };
+    conferenceViewPreferences.set(state, view);
+  }
+  return view;
+}
+
+function buildConferenceStandingsTable(name, records, complete = true) {
+  const table = leagueElement("table", "", "conference-standings-table");
+  table.createCaption().textContent = `${name} 콘퍼런스 순위표`;
+  const head = table.createTHead().insertRow();
+  for (const title of ["순위", "학교", "경기", "승·무·패", "득실", "승점"]) {
+    const cell = leagueElement("th", title);
+    cell.scope = "col";
+    head.append(cell);
+  }
+  const body = table.createTBody();
+  records.forEach(({ team, played, wins, draws, losses, difference, points }, index) => {
+    const row = body.insertRow();
+    if (index < 2) row.classList.add("conference-bye");
+    else if (index < 6) row.classList.add("conference-qualified");
+    const school = leagueElement("th", team, team === coachTeam ? "hanbit" : "");
+    school.scope = "row";
+    if (index < 6) {
+      const tag = index < 2 ? (complete ? "준결승 직행" : "준결승 직행권") : (complete ? "플레이오프" : "플레이오프권");
+      school.append(leagueElement("small", tag, "conference-status-tag"));
+    }
+    row.append(
+      leagueElement("td", index + 1), school, leagueElement("td", played),
+      leagueElement("td", [wins, draws, losses].join("·")),
+      leagueElement("td", difference > 0 ? `+${difference}` : difference), leagueElement("td", points)
+    );
+  });
+  return table;
+}
+
+function conferenceMatchList(matches, contextForTeam = () => "") {
+  const list = leagueElement("ul", "", "conference-match-list");
+  for (const match of matches) {
+    const item = document.createElement("li");
+    const makeSchool = (team, isHome) => {
+      const school = leagueElement("span", team, match.winner === team || team === coachTeam ? "hanbit" : "");
+      const context = contextForTeam(team, isHome);
+      if (context) school.append(leagueElement("small", context));
+      return school;
+    };
+    if (match.decision) item.append(leagueElement("small", `${match.winner} ${match.decision}`, "match-label"));
+    item.append(
+      makeSchool(match.home, true),
+      leagueElement("strong", match.score ? match.score.join(" : ") : "예정"),
+      makeSchool(match.away, false)
+    );
+    if (match.playerStats) item.append(matchPlayerDetails(match));
+    list.append(item);
+  }
+  return list;
+}
+
+function renderConferenceSeason() {
+  const state = progress.conferenceLeague;
+  const view = conferenceViewState(state);
+  const played = state.playedMatchdays;
+  const complete = played === state.matchdays.length;
+  if (view.viewedMatchdayCount !== played) {
+    view.matchday = Math.max(0, played - 1);
+    view.viewedMatchdayCount = played;
+  }
+  document.querySelector("#conference-regular-status").textContent =
+    `${progress.season}년차 · ${played}/${state.matchdays.length}라운드 완료`;
+  const next = document.querySelector("#conference-next-matchday");
+  next.hidden = complete;
+  next.textContent = `${played + 1}라운드 진행`;
+  document.querySelector("#conference-open-playoffs").hidden = !complete;
+
+  for (const button of document.querySelectorAll("#conference-selector button")) {
+    const conference = Number(button.dataset.conferenceIndex);
+    button.setAttribute("aria-pressed", String(conference === view.conference));
+    button.onclick = () => {
+      view.conference = conference;
+      renderConferenceSeason();
+    };
+  }
+  for (const button of document.querySelectorAll("#conference-regular-views button")) {
+    const section = button.dataset.conferenceView;
+    button.setAttribute("aria-pressed", String(section === view.section));
+    button.onclick = () => {
+      view.section = section;
+      renderConferenceSeason();
+    };
+  }
+  const standings = document.querySelector("#conference-standings");
+  const schedule = document.querySelector("#conference-schedule");
+  const showingStandings = view.section === "standings";
+  standings.hidden = !showingStandings;
+  schedule.hidden = showingStandings;
+  const { name, teams } = state.conferences[view.conference];
+  if (showingStandings) {
+    standings.replaceChildren(
+      buildConferenceStandingsTable(name, conferenceStandings(state, view.conference), complete),
+      leagueElement("p", "승리 3점 · 무승부 1점. 승점이 같으면 골득실, 다득점, 다승, 학교 이름 순으로 정해요.", "league-rules")
+    );
+    return;
+  }
+
+  const selector = document.querySelector("#conference-matchday");
+  selector.replaceChildren(...state.matchdays.map((_, index) => {
+    const label = `${index + 1}라운드 · ${index < played ? "완료" : "예정"}`;
+    const option = leagueElement("option", label);
+    option.value = String(index);
+    return option;
+  }));
+  selector.value = String(view.matchday);
+
+  function showFixtures() {
+    const allMatches = state.matchdays[view.matchday];
+    const matches = allMatches.filter(({ home, away }) => teams.includes(home) || teams.includes(away));
+    const crossed = matches[0].conference === null;
+    const fixtures = leagueElement("section", "", "league-schedule");
+    const heading = crossed ? "동·서부 교류전" : `${name} 콘퍼런스 경기`;
+    const context = (team, isHome) => {
+      const venue = isHome ? "홈" : "원정";
+      return crossed ? `${state.conferences.find(({ teams: members }) => members.includes(team)).name} · ${venue}` : venue;
+    };
+    fixtures.append(leagueElement("h3", heading), conferenceMatchList(matches, context));
+    document.querySelector("#conference-fixtures").replaceChildren(fixtures);
+  }
+  selector.onchange = () => {
+    view.matchday = Number(selector.value);
+    showFixtures();
+  };
+  showFixtures();
+}
+
+function renderConferencePlayoffs() {
+  const state = progress.conferenceLeague;
+  const view = conferenceViewState(state);
+  const played = state.playoffRounds.length;
+  const complete = played === conferencePlayoffLabels.length;
+  if (view.viewedPlayoffCount !== played) {
+    view.playoffRound = Math.max(0, played - 1);
+    view.viewedPlayoffCount = played;
+  }
+
+  const next = document.querySelector("#conference-next-playoff");
+  const seasonEnd = document.querySelector("#conference-season-end");
+  const rounds = document.querySelector("#conference-playoff-rounds");
+  const fixtures = document.querySelector("#conference-playoff-matches");
+  const status = document.querySelector("#conference-playoff-status");
+  next.hidden = complete || !state.playoffSeeds;
+  seasonEnd.hidden = !complete;
+  if (!state.playoffSeeds) {
+    status.textContent = "정규리그가 끝나면 대진이 정해져요.";
+    rounds.replaceChildren();
+    fixtures.replaceChildren();
+    return;
+  }
+  const result = progress.seasonResults[progress.season - 1];
+  if (complete) {
+    status.textContent = `${progress.season}년차 우승 · ${result.champion}`;
+    document.querySelector("#conference-next-season").textContent = `${progress.season + 1}년차 시작 →`;
+    document.querySelector("#conference-award-results").replaceChildren(renderAwards(result.awards));
+  } else {
+    status.textContent = `${progress.season}년차 · ${conferencePlayoffLabels[played]} 대진 확정`;
+    next.textContent = `${conferencePlayoffLabels[played]} 진행`;
+  }
+
+  const shortLabels = ["1라운드", "준결승", "콘퍼런스 결승", "리그 결승"];
+  rounds.replaceChildren(...conferencePlayoffLabels.map((label, index) => {
+    const button = leagueElement("button", shortLabels[index]);
+    button.type = "button";
+    button.dataset.playoffIndex = String(index);
+    button.setAttribute("aria-label", label);
+    button.setAttribute("aria-controls", "conference-playoff-matches");
+    button.setAttribute("aria-pressed", String(index === view.playoffRound));
+    button.disabled = index > played;
+    button.addEventListener("click", () => {
+      view.playoffRound = index;
+      renderConferencePlayoffs();
+      rounds.children[index].focus({ preventScroll: true });
+    });
+    return button;
+  }));
+
+  const matches = state.playoffRounds[view.playoffRound] ?? nextConferencePlayoffPairs(state);
+  const finalRound = view.playoffRound === conferencePlayoffLabels.length - 1;
+  const groups = finalRound ? [null] : [0, 1];
+  fixtures.replaceChildren(...groups.map(conference => {
+    const section = leagueElement("section", "", "league-schedule conference-playoff-group");
+    const title = conference === null ? "리그 결승" : `${state.conferences[conference].name} 콘퍼런스`;
+    section.append(leagueElement("h3", title));
+    if (view.playoffRound === 0) {
+      const [first, second] = state.playoffSeeds[conference];
+      section.append(leagueElement("p", `준결승 직행 · 1위 ${first}, 2위 ${second}`, "league-rules"));
+    }
+    const context = team => {
+      const teamConference = conference ?? state.conferences.findIndex(({ teams }) => teams.includes(team));
+      const seed = state.playoffSeeds[teamConference].indexOf(team) + 1;
+      return `${state.conferences[teamConference].name} ${seed}위`;
+    };
+    section.append(conferenceMatchList(matches.filter(match => match.conference === conference), context));
+    return section;
+  }));
+}

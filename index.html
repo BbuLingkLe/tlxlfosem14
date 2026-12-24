@@ -5,16 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101814">
 <title>더 클라시커 | 전국 고교 축구대회</title>
-<link rel="stylesheet" href="style.css?v=58ead8e507">
+<link rel="stylesheet" href="style.css?v=4d8657b281">
 <script src="teams.js?v=0d81b5b" defer></script>
 <script src="rosters.js?v=948d495aac" defer></script>
 <script src="transfers.js?v=60fdfe25f2" defer></script>
 <script src="transfer-view.js?v=b906ba8d78" defer></script>
 <script src="players.js?v=7817f14625" defer></script>
-<script src="league.js?v=3b6778b11e" defer></script>
+<script src="league.js?v=da59b9f9c7" defer></script>
 <script src="archive.js?v=63b3f91ca5" defer></script>
 <script src="squad-view.js?v=6f5eaced4c" defer></script>
-<script src="app.js?v=53a4d0a716" defer></script>
+<script src="conference-league.js?v=b85bd63dcd" defer></script>
+<script src="conference-view.js?v=58ff3c262b" defer></script>
+<script src="app.js?v=7a9da0e604" defer></script>
 </head>
 <body>
 <header><div class="wrap masthead"><div class="brand"><span class="mark" aria-hidden="true">✦</span> THE CLASICO</div><span class="edition">전국 고교 축구대회</span></div></header>
@@ -22,7 +24,7 @@
   <section id="game-modes" class="hero" aria-labelledby="game-modes-title">
     <div class="pitch" aria-hidden="true"><i></i></div>
     <h1 id="game-modes-title" tabindex="-1">플레이 <em>모드 선택</em></h1>
-    <p class="intro">두 모드에서 내 추첨, 원작 편성, test를 선택할 수 있어요.</p>
+    <p class="intro">전국대회는 내 추첨, 원작 편성, test로 시작할 수 있어요.</p>
     <div class="game-mode-options">
       <button type="button" class="game-mode-option" data-select-game-mode="normal" aria-labelledby="normal-mode-name" aria-describedby="normal-mode-description">
         <strong id="normal-mode-name">일반 모드</strong>
@@ -34,6 +36,11 @@
         <span id="transfer-mode-description">대회가 끝나면 선수 이적이 자동으로 결정돼요.</span>
         <span class="game-mode-arrow" aria-hidden="true">→</span>
       </button>
+      <button type="button" class="game-mode-option" data-select-game-mode="league" aria-labelledby="league-mode-name" aria-describedby="league-mode-description">
+        <strong id="league-mode-name">리그 모드</strong>
+        <span id="league-mode-description">동부·서부 32팀이 정규리그를 치르고, 각 상위 6팀이 플레이오프에 진출해요.</span>
+        <span class="game-mode-arrow" aria-hidden="true">→</span>
+      </button>
     </div>
   </section>
   <div id="game-mode-bar" class="game-mode-bar" hidden>
@@ -41,6 +48,8 @@
     <button type="button" id="open-game-modes" aria-controls="game-modes">모드 선택</button>
   </div>
   <nav class="section-nav" aria-label="대회 화면" hidden>
+    <button type="button" data-open-screen="regularSeason" aria-controls="conference-regular" aria-pressed="false" hidden>정규리그</button>
+    <button type="button" data-open-screen="playoffs" aria-controls="conference-playoffs" aria-pressed="false" hidden disabled>플레이오프</button>
     <button type="button" data-open-screen="draw" aria-controls="draw-section" aria-pressed="false">추첨</button>
     <button type="button" data-open-screen="groups" aria-controls="groups-screen" aria-pressed="false">조 편성</button>
     <button type="button" data-open-screen="league" aria-controls="league" aria-pressed="false" disabled>조별리그</button>
@@ -51,6 +60,52 @@
     <button type="button" data-open-screen="transfers" aria-controls="transfers-screen" aria-pressed="false" hidden>이적 기간</button>
     <button type="button" data-open-screen="champions" aria-controls="champions-screen" aria-pressed="false">우승 기록</button>
   </nav>
+  <section id="conference-regular" class="screen" aria-labelledby="conference-regular-title" data-screen="regularSeason" hidden>
+    <div class="league-header">
+      <div>
+        <h2 id="conference-regular-title" tabindex="-1">정규리그</h2>
+        <p id="conference-regular-status" class="league-rules" role="status"></p>
+      </div>
+      <div class="actions">
+        <button type="button" id="conference-next-matchday" class="primary">1라운드 진행</button>
+        <button type="button" id="conference-open-playoffs" class="primary" hidden>플레이오프 보기 →</button>
+      </div>
+    </div>
+    <div id="conference-selector" class="touch-options" role="group" aria-label="콘퍼런스 선택">
+      <button type="button" data-conference-index="0" aria-pressed="true">동부</button>
+      <button type="button" data-conference-index="1" aria-pressed="false">서부</button>
+    </div>
+    <div id="conference-regular-views" class="touch-options conference-views" role="group" aria-label="정규리그 보기">
+      <button type="button" data-conference-view="standings" aria-controls="conference-standings" aria-pressed="true">순위표</button>
+      <button type="button" data-conference-view="schedule" aria-controls="conference-schedule" aria-pressed="false">경기 일정</button>
+    </div>
+    <div id="conference-standings"></div>
+    <div id="conference-schedule" hidden>
+      <div class="league-controls">
+        <label for="conference-matchday">라운드 선택</label>
+        <select id="conference-matchday"></select>
+      </div>
+      <div id="conference-fixtures"></div>
+    </div>
+  </section>
+  <section id="conference-playoffs" class="screen" aria-labelledby="conference-playoffs-title" data-screen="playoffs" hidden>
+    <div class="league-header">
+      <div>
+        <h2 id="conference-playoffs-title" tabindex="-1">플레이오프</h2>
+        <p id="conference-playoff-status" class="league-rules" role="status"></p>
+      </div>
+      <button type="button" id="conference-next-playoff" class="primary">1라운드 진행</button>
+    </div>
+    <div id="conference-playoff-rounds" class="touch-options" role="group" aria-label="플레이오프 라운드"></div>
+    <div id="conference-playoff-matches"></div>
+    <div id="conference-season-end" class="conference-season-end" hidden>
+      <button type="button" id="conference-next-season" class="primary">다음 시즌 시작 →</button>
+      <details id="conference-awards">
+        <summary>시즌 개인상과 베스트 11</summary>
+        <div id="conference-award-results"></div>
+      </details>
+    </div>
+  </section>
   <section id="draw-section" class="hero screen" aria-labelledby="title" data-screen="draw" hidden>
     <div class="pitch" aria-hidden="true"><i></i></div>
     <p class="eyebrow">THE CLASICO &nbsp; / &nbsp; <span id="season-label">1년차</span></p>

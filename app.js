@@ -2,7 +2,7 @@ const letters = "ABCDEFGH";
 const coachTeam = "서울 한빛고";
 const firstSeasonRanks = new Map(pots.slice(0, 3).flat().map((team, index) => [team, index + 1]));
 const allTeams = pots.flat();
-const gameModeLabels = { normal: "일반 모드", transfer: "이적 모드" };
+const gameModeLabels = { normal: "일반 모드", transfer: "이적 모드", league: "리그 모드" };
 const games = new Map();
 let gameMode = null;
 let progress = null;
@@ -81,7 +81,14 @@ function openGameModes() {
 }
 
 function selectGameMode(mode) {
-  if (!games.has(mode)) games.set(mode, createGameProgress());
+  if (!games.has(mode)) {
+    const game = createGameProgress();
+    if (mode === "league") {
+      game.conferenceLeague = createConferenceSeason(game.season);
+      game.activeScreen = "regularSeason";
+    }
+    games.set(mode, game);
+  }
   gameMode = mode;
   progress = games.get(mode);
   document.querySelector("#current-game-mode").textContent = gameModeLabels[mode];
@@ -89,13 +96,15 @@ function selectGameMode(mode) {
   gameModes.hidden = true;
   sectionNav.hidden = gameModeBar.hidden = false;
 
-  // Refresh the shared awards panel from the selected game's data.
-  delete seasonAwards.dataset.season;
-  leagueQualified.open = false;
-  seasonEnd.querySelector("details").open = false;
-  renderLeagueGroupOptions();
-  renderRoster();
-  render();
+  if (mode !== "league") {
+    // Refresh the shared awards panel from the selected game's data.
+    delete seasonAwards.dataset.season;
+    leagueQualified.open = false;
+    seasonEnd.querySelector("details").open = false;
+    renderLeagueGroupOptions();
+    renderRoster();
+    render();
+  }
   showScreen(progress.activeScreen);
 }
 
@@ -105,23 +114,26 @@ for (const button of document.querySelectorAll("[data-select-game-mode]")) {
 }
 
 function renderScreens() {
+  const conference = progress.conferenceLeague;
   const started = progress.leagueGroups.length > 0;
   const available = {
-    draw: true,
-    groups: true,
-    league: started,
-    knockout: started && progress.roundsPlayed === pairings.length,
-    rankings: started,
+    draw: conference ? null : true,
+    groups: conference ? null : true,
+    league: conference ? null : started,
+    knockout: conference ? null : started && progress.roundsPlayed === pairings.length,
+    regularSeason: conference ? true : null,
+    playoffs: conference ? conference.playedMatchdays === conference.matchdays.length : null,
+    rankings: conference ? conference.playedMatchdays > 0 : started,
     history: progress.seasonResults.length > 0,
-    transfers: gameMode === "transfer",
+    transfers: gameMode === "transfer" ? true : null,
     squads: true,
     champions: true
   };
-  if (!available[progress.activeScreen]) progress.activeScreen = "draw";
+  if (!available[progress.activeScreen]) progress.activeScreen = conference ? "regularSeason" : "draw";
   for (const screen of screens) screen.hidden = screen.dataset.screen !== progress.activeScreen;
   for (const button of navigation) {
     const screen = button.dataset.openScreen;
-    if (screen === "transfers") button.hidden = !available.transfers;
+    button.hidden = available[screen] === null;
     button.disabled = !available[screen];
     button.setAttribute("aria-pressed", String(screen === progress.activeScreen));
   }
@@ -135,6 +147,14 @@ function showScreen(name) {
   if (progress.activeScreen === "history") renderSeasonHistory();
   if (progress.activeScreen === "squads") renderSquads();
   if (progress.activeScreen === "champions") renderChampions();
+  if (progress.activeScreen === "regularSeason") renderConferenceSeason();
+  if (progress.activeScreen === "playoffs") renderConferencePlayoffs();
+  if (progress.activeScreen === "rankings" && progress.conferenceLeague) {
+    const { playedMatchdays, playoffRounds } = progress.conferenceLeague;
+    const round = playoffRounds.length ? conferencePlayoffLabels[playoffRounds.length - 1] : `${playedMatchdays}라운드`;
+    renderRankingView();
+    renderPlayerRankings(`${round} 후`, playedMatchRounds());
+  }
   const screen = screens.find(screen => screen.dataset.screen === progress.activeScreen);
   window.scrollTo(0, 0);
   document.getElementById(screen.getAttribute("aria-labelledby") ?? "group-title").focus({ preventScroll: true });
@@ -154,8 +174,10 @@ function renderRankingView() {
   for (const button of rankingOptions) {
     button.setAttribute("aria-pressed", String(button.dataset.rankingView === progress.selectedRankingView));
   }
-  document.querySelector("#player-rankings").hidden = progress.selectedRankingView !== "players";
-  tournamentRanking.hidden = progress.selectedRankingView !== "teams";
+  const conference = Boolean(progress.conferenceLeague);
+  document.querySelector("#ranking-options").hidden = conference;
+  document.querySelector("#player-rankings").hidden = !conference && progress.selectedRankingView !== "players";
+  tournamentRanking.hidden = conference || progress.selectedRankingView !== "teams";
 }
 
 const groupOptions = document.querySelector("#group-options");
@@ -197,6 +219,27 @@ function openLeague(mode) {
 
 document.querySelector("#open-knockout").addEventListener("click", () => showScreen("knockout"));
 openTransferWindow.addEventListener("click", () => showScreen("transfers"));
+document.querySelector("#conference-next-matchday").addEventListener("click", () => {
+  if (advanceConferenceMatchday(progress.conferenceLeague)) showScreen("regularSeason");
+});
+document.querySelector("#conference-open-playoffs").addEventListener("click", () => showScreen("playoffs"));
+document.querySelector("#conference-next-playoff").addEventListener("click", () => {
+  const league = progress.conferenceLeague;
+  if (!advanceConferencePlayoffs(league)) return;
+  const result = finishConferenceSeason(league);
+  if (result) {
+    progress.seasonResults.push(result);
+    progress.selectedHistoryYear = progress.seasonResults.length - 1;
+  }
+  showScreen("playoffs");
+});
+document.querySelector("#conference-next-season").addEventListener("click", () => {
+  const result = progress.seasonResults[progress.season - 1];
+  if (!result) return;
+  advanceSeasonYear(result.ranking);
+  progress.conferenceLeague = createConferenceSeason(progress.season);
+  showScreen("regularSeason");
+});
 
 function renderPagedTable(container, table) {
   const rows = [...table.tBodies[0].rows];
@@ -451,7 +494,8 @@ function renderSeasonRanking(entry, index) {
   const frame = document.createElement("div");
   frame.className = "season-ranking";
   const comparison = index === 0 ? "최초 순위" : "전년 최종";
-  const table = createRankingTable(`${index + 1}년차 시즌말 랭킹`, ["최종", "학교", comparison, "변화"]);
+  const rankingName = entry.mode === "league" ? "정규리그 종합 순위" : "시즌말 랭킹";
+  const table = createRankingTable(`${index + 1}년차 ${rankingName}`, ["최종", "학교", comparison, "변화"]);
   const body = table.createTBody();
   entry.ranking.forEach((team, position) => {
     const rank = position + 1;
@@ -465,7 +509,10 @@ function renderSeasonRanking(entry, index) {
 function renderSeasonPlacements(entry) {
   const frame = document.createElement("div");
   frame.className = "season-ranking";
-  const labels = new Map([[4, "우승"], [3, "준우승"], [2.5, "3위"], [2, "4강"], [1, "8강"], [0.5, "16강"], [0, "조별리그"]]);
+  const isConference = entry.mode === "league";
+  const labels = new Map(isConference
+    ? [[4, "우승"], [3, "준우승"], [2, "콘퍼런스 결승"], [1, "콘퍼런스 준결승"], [0.5, "플레이오프 1라운드"], [0, "정규리그"]]
+    : [[4, "우승"], [3, "준우승"], [2.5, "3위"], [2, "4강"], [1, "8강"], [0.5, "16강"], [0, "조별리그"]]);
   const records = collectTeamRecords(entry);
   const table = createRankingTable("대회 최종 순위", ["순위", "학교", "대회 성적", "승·무·패"]);
   const body = table.createTBody();
@@ -475,7 +522,7 @@ function renderSeasonPlacements(entry) {
     const finish = entry.finishes.get(team);
     if (index > 0 && finish !== entry.finishes.get(teams[index - 1])) place = index + 1;
     const unresolved = entry.mode === "test" && finish === 2;
-    const outcome = finish === 2 && !unresolved ? "3·4위전 패" : labels.get(finish);
+    const outcome = finish === 2 && !unresolved && !isConference ? "3·4위전 패" : labels.get(finish);
     const { wins, draws, losses } = records.get(team);
     appendRankingRow(body, team, [unresolved ? "—" : `${place}위`, team, outcome, [wins, draws, losses].join("–")]);
   });
@@ -487,17 +534,41 @@ function renderSeasonPlacements(entry) {
   return frame;
 }
 
+function renderArchivedConferenceStandings(entry) {
+  const section = document.createElement("div");
+  const options = leagueElement("div", "", "touch-options");
+  options.setAttribute("role", "group");
+  options.setAttribute("aria-label", "콘퍼런스 선택");
+  const standings = document.createElement("div");
+  const buttons = conferenceNames.map((name, index) => {
+    const button = leagueElement("button", name);
+    button.type = "button";
+    button.addEventListener("click", () => select(index));
+    return button;
+  });
+  function select(index) {
+    buttons.forEach((button, position) => button.setAttribute("aria-pressed", String(index === position)));
+    standings.replaceChildren(buildConferenceStandingsTable(conferenceNames[index], entry.conferenceStandings[index]));
+  }
+  options.append(...buttons);
+  section.append(options, standings);
+  select(0);
+  return section;
+}
+
 function renderSeasonArchive(entry, index) {
   const archive = document.createElement("section");
   const title = leagueElement("h3", `${index + 1}년차${entry.mode === "test" ? " · test" : ""} · 우승 ${entry.champion}`);
-  const placement = leagueElement("p", `준우승 · ${entry.runnerUp} / 3위 · ${entry.third}`, "season-runner-up");
+  const placement = leagueElement("p", `준우승 · ${entry.runnerUp}${entry.third ? ` / 3위 · ${entry.third}` : ""}`, "season-runner-up");
   const options = document.createElement("div");
   options.className = "touch-options archive-options";
   options.setAttribute("role", "group");
   options.setAttribute("aria-label", "시즌 기록 보기");
+  const isConference = entry.mode === "league";
   const views = [
-    ["시즌말 랭킹", () => renderSeasonRanking(entry, index)],
-    ["대회 순위", () => renderSeasonPlacements(entry)],
+    ...(isConference ? [["콘퍼런스 순위", () => renderArchivedConferenceStandings(entry)]] : []),
+    [isConference ? "정규리그 종합 순위" : "시즌말 랭킹", () => renderSeasonRanking(entry, index)],
+    [isConference ? "플레이오프 순위" : "대회 순위", () => renderSeasonPlacements(entry)],
     ["팀 기록", () => renderSeasonTeams(entry)],
     ["경기 기록", () => renderSeasonMatches(entry.matchRounds)],
     ["선수 기록", () => renderSeasonPlayers(entry.players, entry.ranking)],
@@ -548,13 +619,17 @@ seasonYears.addEventListener("change", () => {
   renderSeasonYear();
 });
 
+function advanceSeasonYear(ranking) {
+  progress.ranks = new Map(ranking.map((team, index) => [team, index + 1]));
+  progress.season++;
+}
+
 seasonNext.addEventListener("click", () => {
   const result = progress.seasonResults[progress.season - 1];
   if (!result) return;
   if (gameMode === "transfer") applyTransferWindow(result);
-  progress.ranks = new Map(result.ranking.map((team, index) => [team, index + 1]));
+  advanceSeasonYear(result.ranking);
   progress.seasonPots = Array.from({ length: 4 }, (_, index) => result.ranking.slice(index * 8, index * 8 + 8));
-  progress.season++;
   clearSeason();
   renderRoster();
   render();
