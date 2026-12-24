@@ -260,6 +260,25 @@ summary span { float: right; color: var(--muted); font-weight: 500; }
   .squad-roster { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
+.player-name--inago, .player-name--sky { color: #c1e4f5; font-weight: 800; }
+.player-name--white { color: #fff; font-weight: 800; }
+.player-name--miracle { color: #ff7070; }
+.player-name--skin { color: #f7c5ac; }
+.player-name--purple { color: #be89e8; }
+.player-name--blue, .player-name--blueBold, .player-name--blueEmphasis { color: #58a3f2; }
+.player-name--blue { font-weight: 400; }
+.player-name--blueBold, .player-name--blueEmphasis { font-weight: 800; }
+.player-name--yellow { color: #ffd329; }
+.player-name--green { color: #92d050; }
+.player-name--pink { color: #ff50ff; }
+.player-name:is(.player-name--inago, .player-name--sky, .player-name--white, .player-name--blueEmphasis) {
+  padding-inline: .14em;
+  border-radius: .15em;
+  background: #000;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
 #conference-regular .primary, #conference-playoffs .primary, #conference-matchday { min-height: 42px; }
 .conference-views { padding-top: 8px; border-top: 1px solid var(--line); }
 .conference-standings-table { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 12px; }

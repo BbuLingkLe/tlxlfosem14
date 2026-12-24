@@ -20,7 +20,8 @@ function renderSquads() {
       window.scrollTo(0, scroll);
       trigger.focus({ preventScroll: true });
     });
-    const name = leagueElement("h3", player.name);
+    const name = leagueElement("h3", "");
+    name.append(playerNameElement(player));
     name.id = "squad-player-name";
     name.tabIndex = -1;
     const bio = leagueElement("p", "", "league-rules squad-bio");
@@ -50,7 +51,7 @@ function renderSquads() {
         const button = leagueElement("button", "", "squad-member");
         button.type = "button";
         button.setAttribute("aria-label", player.name);
-        button.append(leagueElement("span", player.name), leagueElement("small", `${playerAbility(player)} →`));
+        button.append(playerNameElement(player), leagueElement("small", `${playerAbility(player)} →`));
         button.addEventListener("click", () => openProfile(player, button));
         item.append(button);
         members.append(item);

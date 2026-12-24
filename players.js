@@ -26,11 +26,27 @@ function playerAbility(player) {
   return player.storyAbility ?? (standoutPlayers.get(school)?.includes(player.name) ? 50 : 40);
 }
 
-function getStoryAbility(team, name, originalTeam = team) {
+function getRecordedPlayerTier(team, name, originalTeam) {
   // 문보민의 하늘색 등급은 혜신외고 이적 후 명단에 해당한다.
   const tierTeam = name === "문보민" && originalTeam === "경남 부산고" && team === hyesin ? team : originalTeam;
-  const tier = recordedPlayerTiers[tierTeam]?.[name];
-  return individualPlayerAbilities[originalTeam]?.[name] ?? colorTierAbilities[tier];
+  return recordedPlayerTiers[tierTeam]?.[name];
+}
+
+function getStoryAbility(team, name, originalTeam = team) {
+  return individualPlayerAbilities[originalTeam]?.[name] ?? colorTierAbilities[getRecordedPlayerTier(team, name, originalTeam)];
+}
+
+function playerNameElement(player, tag = "span") {
+  const element = leagueElement(tag, player.name);
+  if (player.isSlot) return element;
+
+  const { team, name, originalTeam = team } = player;
+  // The three individually rated players also use the source's sky-blue lettering.
+  const tier = individualPlayerAbilities[originalTeam]?.[name] !== undefined
+    ? "sky"
+    : getRecordedPlayerTier(team, name, originalTeam);
+  if (tier) element.classList.add("player-name", `player-name--${tier}`);
+  return element;
 }
 
 function getPositionPlayers(team, position) {
@@ -261,7 +277,7 @@ function playerRankingTable(title, field, entries, latest) {
     const row = body.insertRow();
     if (rank === 1) row.classList.add("player-ranking-leader");
     const name = document.createElement("td");
-    name.append(leagueElement("strong", player.name), leagueElement("small", player.team));
+    name.append(playerNameElement(player, "strong"), leagueElement("small", player.team));
     const recent = leagueElement("td", change > 0 ? `+${change}` : "–");
     if (change) recent.className = "player-ranking-gain";
     row.append(
@@ -374,7 +390,7 @@ function renderSeasonPlayers(players, schools = []) {
       if (player.team === coachTeam) row.className = "hanbit";
       const name = document.createElement("td");
       const school = player.storyAbility ? `${player.team} · 능력치 ${player.storyAbility}` : player.team;
-      name.append(leagueElement("strong", player.name), leagueElement("small", school));
+      name.append(playerNameElement(player, "strong"), leagueElement("small", school));
       row.append(
         leagueElement("td", player.position), name, leagueElement("td", player.played),
         leagueElement("td", player.goals), leagueElement("td", player.assists), leagueElement("td", player.mvpCount)
@@ -392,14 +408,15 @@ function matchPlayerDetails(match, label = "선수 기록") {
   const details = document.createElement("details");
   details.className = "match-player-details";
   const { events, lineups, mvp } = match.playerStats;
-  details.append(
-    leagueElement("summary", label),
-    leagueElement("p", `최우수 선수 · ${mvp.name} (${mvp.team})`)
-  );
+  const mvpLine = leagueElement("p", "최우수 선수 · ");
+  mvpLine.append(playerNameElement(mvp), ` (${mvp.team})`);
+  details.append(leagueElement("summary", label), mvpLine);
   if (!events.length) details.append(leagueElement("p", "득점 없음"));
   for (const { minute, scorer, assistant } of events) {
-    const help = assistant ? ` · 도움 ${assistant.name}` : "";
-    details.append(leagueElement("p", `${minute}분 · ${scorer.name} 득점 (${scorer.team})${help}`));
+    const line = leagueElement("p", `${minute}분 · `);
+    line.append(playerNameElement(scorer), ` 득점 (${scorer.team})`);
+    if (assistant) line.append(" · 도움 ", playerNameElement(assistant));
+    details.append(line);
   }
 
   const lineup = document.createElement("details");
@@ -411,16 +428,22 @@ function matchPlayerDetails(match, label = "선수 기록") {
     const column = document.createElement("div");
     column.append(leagueElement("strong", team), leagueElement("p", "선발", "lineup-label"));
     for (const position of Object.keys(formation)) {
-      const names = starters.filter(player => player.position === position).map(player => {
+      const line = leagueElement("p", `${positionNames[position]} · `);
+      const players = starters.filter(player => player.position === position);
+      players.forEach((player, index) => {
+        if (index > 0) line.append(", ");
+        line.append(playerNameElement(player));
         const change = substitutions.find(substitution => substitution.outgoing === player);
-        return change ? `${player.name} (${change.minute}분 교체 → ${change.incoming.name})` : player.name;
-      }).join(", ");
-      column.append(leagueElement("p", `${positionNames[position]} · ${names}`));
+        if (change) line.append(` (${change.minute}분 교체 → `, playerNameElement(change.incoming), ")");
+      });
+      column.append(line);
     }
     column.append(leagueElement("p", "교체 기록", "lineup-label"));
     if (!substitutions.length) column.append(leagueElement("p", "교체 없음"));
     for (const { minute, outgoing, incoming } of substitutions) {
-      column.append(leagueElement("p", `${minute}분 · ${outgoing.name} 나감 → ${incoming.name} 투입`));
+      const line = leagueElement("p", `${minute}분 · `);
+      line.append(playerNameElement(outgoing), " 나감 → ", playerNameElement(incoming), " 투입");
+      column.append(line);
     }
     lineupTeams.append(column);
   }
@@ -433,15 +456,19 @@ function renderAwards(awards) {
   const section = document.createElement("section");
   section.className = "player-awards";
   section.append(leagueElement("h3", "대회 개인상"));
-  const name = player => `${player.name} (${player.team})`;
-  section.append(leagueElement("p", `대회 MVP · ${name(awards.mvp)}`));
+  const mvp = leagueElement("p", "대회 MVP · ");
+  mvp.append(playerNameElement(awards.mvp), ` (${awards.mvp.team})`);
+  section.append(mvp);
   for (const [label, winners, field, unit] of [
     ["득점왕", awards.scorers, "goals", "골"], ["도움왕", awards.assistants, "assists", "도움"]
   ]) {
-    const winnersText = winners.map(player => name(player)).join(", ");
-    section.append(leagueElement("p", winners.length
-      ? `${label} · ${winnersText} (${winners[0][field]}${unit})`
-      : `${label} · 해당 기록 없음`));
+    const line = leagueElement("p", `${label} · `);
+    winners.forEach((player, index) => {
+      if (index > 0) line.append(", ");
+      line.append(playerNameElement(player), ` (${player.team})`);
+    });
+    line.append(winners.length ? ` (${winners[0][field]}${unit})` : "해당 기록 없음");
+    section.append(line);
   }
   const lineup = document.createElement("div");
   lineup.className = "best-xi";
@@ -452,7 +479,7 @@ function renderAwards(awards) {
     const list = document.createElement("ul");
     for (const player of awards.bestXI.filter(player => player.position === position)) {
       const item = document.createElement("li");
-      item.append(leagueElement("strong", player.name), leagueElement("small", player.team));
+      item.append(playerNameElement(player, "strong"), leagueElement("small", player.team));
       list.append(item);
     }
     row.append(list);

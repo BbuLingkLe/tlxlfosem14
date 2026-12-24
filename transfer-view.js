@@ -28,10 +28,11 @@ function renderTransfers() {
     if (!transfers.length) return;
 
     const list = leagueElement("ul", "", "transfer-list");
-    for (const { name, position, source, target } of transfers) {
+    for (const { name, position, source, target, originalTeam = source } of transfers) {
       const item = leagueElement("li");
       const player = leagueElement("div", "", "transfer-person");
-      player.append(leagueElement("strong", name), leagueElement("small", positionNames[position]));
+      const team = year === season ? source : target;
+      player.append(playerNameElement({ name, team, originalTeam }, "strong"), leagueElement("small", positionNames[position]));
       const schools = leagueElement("div", "", "transfer-schools");
       schools.append(leagueElement("span", source), leagueElement("span", "→"), leagueElement("strong", target));
       item.append(player, schools);
