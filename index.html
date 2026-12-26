@@ -5,18 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101814">
 <title>더 클라시커 | 전국 고교 축구대회</title>
-<link rel="stylesheet" href="style.css?v=d1cd6cf8d2">
+<link rel="stylesheet" href="style.css?v=bfaf46982b">
 <script src="teams.js?v=0d81b5b" defer></script>
 <script src="rosters.js?v=50f2ce9b30" defer></script>
 <script src="transfers.js?v=60fdfe25f2" defer></script>
 <script src="transfer-view.js?v=a76aa127aa" defer></script>
 <script src="players.js?v=5958aa3852" defer></script>
-<script src="league.js?v=da59b9f9c7" defer></script>
+<script src="league.js?v=d478c3bd3b" defer></script>
 <script src="archive.js?v=63b3f91ca5" defer></script>
-<script src="squad-view.js?v=6663e54584" defer></script>
+<script src="squad-view.js?v=03d3eef5c5" defer></script>
 <script src="conference-league.js?v=990a3a966f" defer></script>
 <script src="conference-view.js?v=58ff3c262b" defer></script>
-<script src="app.js?v=7a9da0e604" defer></script>
+<script src="game-save.js?v=115c10eec1" defer></script>
+<script src="app.js?v=a9ec214ff0" defer></script>
 </head>
 <body>
 <header><div class="wrap masthead"><div class="brand"><span class="mark" aria-hidden="true">✦</span> THE CLASICO</div><span class="edition">전국 고교 축구대회</span></div></header>
@@ -47,6 +48,7 @@
     <strong id="current-game-mode"></strong>
     <button type="button" id="open-game-modes" aria-controls="game-modes">모드 선택</button>
   </div>
+  <p id="game-save-status" role="status" data-save-state="loading">저장 기록 확인 중…</p>
   <nav class="section-nav" aria-label="대회 화면" hidden>
     <button type="button" data-open-screen="regularSeason" aria-controls="conference-regular" aria-pressed="false" hidden>정규리그</button>
     <button type="button" data-open-screen="playoffs" aria-controls="conference-playoffs" aria-pressed="false" hidden disabled>플레이오프</button>

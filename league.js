@@ -58,6 +58,7 @@ const leagueRoundButtons = pairings.map((_, index) => {
   button.addEventListener("click", () => {
     progress.selectedLeagueRound = index;
     renderLeague();
+    saveCurrentGame();
   });
   leagueRoundOptions.append(button);
   return button;
@@ -358,6 +359,7 @@ const knockoutStageButtons = stageNames.map((name, stage) => {
   button.addEventListener("click", () => {
     progress.selectedKnockoutStage = stage;
     renderKnockout(true);
+    saveCurrentGame();
   });
   knockoutRounds.append(button);
   return button;
@@ -646,11 +648,13 @@ leagueRound.addEventListener("click", () => {
   } else {
     renderLeague();
   }
+  saveCurrentGame();
 });
 
 leagueGroup.addEventListener("change", () => {
   progress.selectedLeagueGroup = Number(leagueGroup.value);
   renderLeague();
+  saveCurrentGame();
 });
 
 knockoutNext.addEventListener("click", () => {
@@ -716,4 +720,5 @@ knockoutNext.addEventListener("click", () => {
     progress.selectedHistoryYear = progress.seasonResults.length - 1;
     renderSeasonProgress();
   }
+  saveCurrentGame();
 });
