@@ -3,13 +3,15 @@ const coachTeam = "서울 한빛고";
 const firstSeasonRanks = new Map(pots.slice(0, 3).flat().map((team, index) => [team, index + 1]));
 const allTeams = pots.flat();
 const gameModeLabels = { normal: "일반 모드", transfer: "이적 모드", league: "리그 모드" };
-const games = new Map();
+const autoSaveInterval = 5;
 let gameMode = null;
 let progress = null;
+let activeGameSlot = null;
 
 function createGameProgress() {
   return {
     season: 1,
+    saveRoundCount: 0,
     ranks: new Map(firstSeasonRanks),
     seasonPots: pots,
     seasonResults: [],
@@ -70,36 +72,73 @@ const gameModes = document.querySelector("#game-modes");
 const gameModeBar = document.querySelector("#game-mode-bar");
 const gameModeButtons = [...document.querySelectorAll("[data-select-game-mode]")];
 const gameSaveStatus = document.querySelector("#game-save-status");
+const manualGameSave = document.querySelector("#manual-game-save");
+const saveBoxButtons = [...document.querySelectorAll("[data-open-save-box]")];
+const saveBox = document.querySelector("#save-box");
+const savedGameList = document.querySelector("#saved-game-list");
+const saveBoxEmpty = document.querySelector("#save-box-empty");
+const unsavedGameDialog = document.querySelector("#unsaved-game-dialog");
+const currentSaveName = document.querySelector("#current-save-name");
+const saveDateFormat = new Intl.DateTimeFormat("ko-KR", { dateStyle: "medium", timeStyle: "short" });
 let canSaveGame = false;
-let latestSaveRequest = 0;
+let gameChangeVersion = 0;
+let savedChangeVersion = 0;
+let pendingGameSave;
+let changingGame = false;
 
 function setGameSaveStatus(state, message) {
   gameSaveStatus.dataset.saveState = state;
   gameSaveStatus.textContent = message;
 }
 
-async function reportGameSave(write) {
-  if (!canSaveGame) return;
-  const request = ++latestSaveRequest;
-  setGameSaveStatus("saving", "저장 중…");
-  try {
-    await write();
-    if (request === latestSaveRequest) setGameSaveStatus("saved", "이 브라우저에 자동 저장됐어요.");
-  } catch (error) {
-    if (request !== latestSaveRequest) return;
-    const message = error.name === "SaveConflictError"
-      ? "다른 탭에 최신 저장이 있어요. 이 탭을 새로고침하면 이어서 할 수 있어요."
-      : "자동 저장에 실패했어요. 브라우저의 저장 공간을 확인해 주세요.";
-    setGameSaveStatus("error", message);
-  }
+function showUnsavedProgress() {
+  const remaining = autoSaveInterval - progress.saveRoundCount % autoSaveInterval;
+  setGameSaveStatus("dirty", `저장되지 않은 진행 · 다음 자동 저장까지 ${remaining}라운드`);
 }
 
-function saveCurrentGame() {
-  if (!progress) return;
+function markGameChanged() {
+  gameChangeVersion++;
+  if (canSaveGame) showUnsavedProgress();
+}
+
+function recordGameRound() {
+  progress.saveRoundCount++;
+  markGameChanged();
+  if (progress.saveRoundCount % autoSaveInterval === 0) saveCurrentGame("auto");
+}
+
+async function saveCurrentGame(type) {
+  if (!canSaveGame || !activeGameSlot) return false;
+  const { id } = activeGameSlot;
+  const version = gameChangeVersion;
   const transferState = gameMode === "transfer"
     ? { rosters: transferRosters, origins: transferPlayerOrigins, ratingPoints: transferRatingPoints }
     : undefined;
-  reportGameSave(() => saveGameProgress(gameMode, progress, transferState));
+  const write = saveGameSlot(activeGameSlot, progress, transferState, type);
+  pendingGameSave = write;
+  setGameSaveStatus("saving", "저장 중…");
+  try {
+    const slot = await write;
+    if (activeGameSlot?.id === id) {
+      activeGameSlot = slot;
+      savedChangeVersion = version;
+      if (pendingGameSave === write) {
+        if (version !== gameChangeVersion) showUnsavedProgress();
+        else setGameSaveStatus("saved", type === "auto" ? "현재 세이브에 자동 저장됐어요." : "현재 세이브에 저장됐어요.");
+      }
+    }
+    return true;
+  } catch (error) {
+    if (activeGameSlot?.id === id && pendingGameSave === write) {
+      const message = error?.name === "SaveConflictError"
+        ? "다른 탭에 최신 세이브가 있어요. 세이브박스에서 다시 열어 주세요."
+        : "저장에 실패했어요. 브라우저의 저장 공간을 확인해 주세요.";
+      setGameSaveStatus("error", message);
+    }
+    return false;
+  } finally {
+    if (pendingGameSave === write) pendingGameSave = undefined;
+  }
 }
 
 function restoreTransferState(state) {
@@ -112,54 +151,52 @@ function restoreTransferState(state) {
 
 async function restoreGameSaves() {
   try {
-    const saved = await loadGameSaves();
-    for (const [mode, game] of saved.games) {
-      if (Object.hasOwn(gameModeLabels, mode)) games.set(mode, game);
-    }
-    restoreTransferState(saved.transferState);
-    if (games.has(saved.activeMode)) selectGameMode(saved.activeMode);
+    const { activeSlotId } = await loadSaveBox();
     canSaveGame = true;
-    if (games.size) setGameSaveStatus("saved", "저장된 진행 상황을 불러왔어요.");
-    else setGameSaveStatus("idle", "이 브라우저에 진행 상황을 자동 저장해요.");
+    if (activeSlotId) {
+      const { slot, progress: game, transferState } = await loadGameSlot(activeSlotId);
+      activateGame(slot, game, transferState);
+      setGameSaveStatus("saved", "저장된 진행 상황을 불러왔어요.");
+    } else {
+      setGameSaveStatus("idle", "수동 저장과 5라운드마다 자동 저장을 이용할 수 있어요.");
+    }
   } catch {
-    games.clear();
-    restoreTransferState();
     openGameModes();
     setGameSaveStatus("error", "이 브라우저에서 저장 기록에 접근할 수 없어요.");
   } finally {
-    for (const button of gameModeButtons) button.disabled = false;
+    for (const button of [...gameModeButtons, ...saveBoxButtons]) button.disabled = false;
   }
 }
 
 function openGameModes() {
+  activeGameSlot = null;
   gameMode = null;
   progress = null;
+  restoreTransferState();
   for (const screen of screens) screen.hidden = true;
   renderTransfers();
   sectionNav.hidden = gameModeBar.hidden = true;
   gameModes.hidden = false;
   window.scrollTo(0, 0);
   document.querySelector("#game-modes-title").focus({ preventScroll: true });
-  reportGameSave(() => saveGameSelection(null));
 }
 
-function selectGameMode(mode) {
-  if (!games.has(mode)) {
-    const game = createGameProgress();
-    if (mode === "league") {
-      game.conferenceLeague = createConferenceSeason(game.season);
-      game.activeScreen = "regularSeason";
-    }
-    games.set(mode, game);
-  }
-  gameMode = mode;
-  progress = games.get(mode);
-  document.querySelector("#current-game-mode").textContent = gameModeLabels[mode];
-  sectionNav.dataset.gameMode = mode;
+function activateGame(slot, game, transferState) {
+  activeGameSlot = slot;
+  gameMode = slot.mode;
+  progress = game;
+  progress.saveRoundCount ??= slot.roundCount ?? 0;
+  gameChangeVersion = savedChangeVersion = 0;
+  restoreTransferState(transferState);
+  document.querySelector("#current-game-mode").textContent = gameModeLabels[gameMode];
+  currentSaveName.textContent = slot.name;
+  currentSaveName.hidden = false;
+  manualGameSave.disabled = !canSaveGame;
+  sectionNav.dataset.gameMode = gameMode;
   gameModes.hidden = true;
   sectionNav.hidden = gameModeBar.hidden = false;
 
-  if (mode !== "league") {
+  if (gameMode !== "league") {
     // Refresh the shared awards panel from the selected game's data.
     delete seasonAwards.dataset.season;
     leagueQualified.open = false;
@@ -171,10 +208,108 @@ function selectGameMode(mode) {
   showScreen(progress.activeScreen);
 }
 
-document.querySelector("#open-game-modes").addEventListener("click", openGameModes);
+async function canLeaveGame() {
+  if (pendingGameSave) await pendingGameSave.catch(() => {});
+  if (!activeGameSlot || gameChangeVersion === savedChangeVersion) return true;
+  document.querySelector("#unsaved-game-copy").textContent = `${activeGameSlot.name}에 저장하지 않은 진행이 있어요.`;
+  unsavedGameDialog.querySelector('[value="save"]').disabled = !canSaveGame;
+  unsavedGameDialog.returnValue = "cancel";
+  const closed = new Promise(resolve => unsavedGameDialog.addEventListener("close", resolve, { once: true }));
+  unsavedGameDialog.showModal();
+  await closed;
+  if (unsavedGameDialog.returnValue === "discard") return true;
+  if (unsavedGameDialog.returnValue !== "save") return false;
+  return await saveCurrentGame("manual") && gameChangeVersion === savedChangeVersion;
+}
+
+async function changeGame(action) {
+  if (changingGame) return;
+  changingGame = true;
+  try {
+    if (await canLeaveGame()) await action();
+  } catch {
+    setGameSaveStatus("error", "세이브를 열 수 없어요. 브라우저 저장 공간을 확인해 주세요.");
+  } finally {
+    changingGame = false;
+  }
+}
+
+async function startNewGame(mode) {
+  const game = createGameProgress();
+  if (mode === "league") {
+    game.conferenceLeague = createConferenceSeason(game.season);
+    game.activeScreen = "regularSeason";
+  }
+  let name = gameModeLabels[mode];
+  if (canSaveGame) {
+    const { slots } = await loadSaveBox();
+    name += ` ${slots.filter(slot => slot.mode === mode).length + 1}`;
+  }
+  activateGame({ id: crypto.randomUUID(), mode, name }, game);
+  await saveCurrentGame("initial");
+}
+
+function showSaveBoxMessage(message) {
+  savedGameList.replaceChildren();
+  saveBoxEmpty.hidden = false;
+  saveBoxEmpty.textContent = message;
+}
+
+async function openSaveBox() {
+  if (changingGame || saveBox.open) return;
+  showSaveBoxMessage("저장 목록을 불러오는 중…");
+  saveBox.showModal();
+  try {
+    if (!canSaveGame) throw new Error("Storage unavailable.");
+    const { slots } = await loadSaveBox();
+    if (!slots.length) {
+      showSaveBoxMessage("저장된 게임이 없어요. 새 게임을 시작하면 세이브가 생겨요.");
+      return;
+    }
+    saveBoxEmpty.hidden = true;
+    savedGameList.replaceChildren(...slots.sort((a, b) => b.updatedAt - a.updatedAt).map(slot => {
+      const item = document.createElement("li");
+      const current = slot.id === activeGameSlot?.id;
+      const summary = leagueElement("div", "", "saved-game-summary");
+      const savedTime = saveDateFormat.format(slot.updatedAt);
+      const kind = { initial: "새 게임", manual: "수동 저장", auto: "자동 저장" }[slot.saveType];
+      summary.append(leagueElement("strong", slot.name),
+        leagueElement("div", `${gameModeLabels[slot.mode]} · ${slot.season}년차 · 누적 ${slot.roundCount}라운드`, "saved-game-meta"),
+        leagueElement("div", `${savedTime} · ${kind}`, "saved-game-meta"));
+      if (current) summary.append(leagueElement("small", "진행 중", "saved-game-current"));
+      const button = leagueElement("button", "불러오기");
+      button.type = "button";
+      button.setAttribute("aria-label", `${slot.name} ${button.textContent}`);
+      button.addEventListener("click", () => {
+        saveBox.close();
+        changeGame(async () => {
+          const saved = await loadGameSlot(slot.id);
+          await saveGameSelection(slot.id);
+          activateGame(saved.slot, saved.progress, saved.transferState);
+          setGameSaveStatus("saved", "저장된 진행 상황을 불러왔어요.");
+        });
+      });
+      item.append(summary, button);
+      return item;
+    }));
+  } catch {
+    showSaveBoxMessage("이 브라우저에서 세이브 목록을 열 수 없어요.");
+  }
+}
+
+document.querySelector("#open-game-modes").addEventListener("click", () => changeGame(async () => {
+  if (canSaveGame) await saveGameSelection(null);
+  openGameModes();
+  if (canSaveGame) setGameSaveStatus("idle", "수동 저장과 5라운드마다 자동 저장을 이용할 수 있어요.");
+}));
+manualGameSave.addEventListener("click", () => saveCurrentGame("manual"));
+for (const button of saveBoxButtons) {
+  button.disabled = true;
+  button.addEventListener("click", openSaveBox);
+}
 for (const button of gameModeButtons) {
   button.disabled = true;
-  button.addEventListener("click", () => selectGameMode(button.dataset.selectGameMode));
+  button.addEventListener("click", () => changeGame(() => startNewGame(button.dataset.selectGameMode)));
 }
 
 function renderScreens() {
@@ -222,7 +357,6 @@ function showScreen(name) {
   const screen = screens.find(screen => screen.dataset.screen === progress.activeScreen);
   window.scrollTo(0, 0);
   document.getElementById(screen.getAttribute("aria-labelledby") ?? "group-title").focus({ preventScroll: true });
-  saveCurrentGame();
 }
 
 for (const button of navigation) {
@@ -232,7 +366,6 @@ for (const button of rankingOptions) {
   button.addEventListener("click", () => {
     progress.selectedRankingView = button.dataset.rankingView;
     renderRankingView();
-    saveCurrentGame();
   });
 }
 
@@ -254,7 +387,6 @@ const drawGroupButtons = [...letters].map((letter, index) => {
   button.addEventListener("click", () => {
     progress.selectedDrawGroup = index;
     renderDrawGroup();
-    saveCurrentGame();
   });
   groupOptions.append(button);
   return button;
@@ -287,7 +419,9 @@ function openLeague(mode) {
 document.querySelector("#open-knockout").addEventListener("click", () => showScreen("knockout"));
 openTransferWindow.addEventListener("click", () => showScreen("transfers"));
 document.querySelector("#conference-next-matchday").addEventListener("click", () => {
-  if (advanceConferenceMatchday(progress.conferenceLeague)) showScreen("regularSeason");
+  if (!advanceConferenceMatchday(progress.conferenceLeague)) return;
+  showScreen("regularSeason");
+  recordGameRound();
 });
 document.querySelector("#conference-open-playoffs").addEventListener("click", () => showScreen("playoffs"));
 document.querySelector("#conference-next-playoff").addEventListener("click", () => {
@@ -299,6 +433,7 @@ document.querySelector("#conference-next-playoff").addEventListener("click", () 
     progress.selectedHistoryYear = progress.seasonResults.length - 1;
   }
   showScreen("playoffs");
+  recordGameRound();
 });
 document.querySelector("#conference-next-season").addEventListener("click", () => {
   const result = progress.seasonResults[progress.season - 1];
@@ -306,6 +441,7 @@ document.querySelector("#conference-next-season").addEventListener("click", () =
   advanceSeasonYear(result.ranking);
   progress.conferenceLeague = createConferenceSeason(progress.season);
   showScreen("regularSeason");
+  markGameChanged();
 });
 
 function renderPagedTable(container, table) {
@@ -352,7 +488,6 @@ const drawSeedButtons = pots.map((_, index) => {
   button.addEventListener("click", () => {
     progress.selectedDrawSeed = index;
     renderDrawPreview();
-    saveCurrentGame();
   });
   drawSeedOptions.append(button);
   return button;
@@ -480,7 +615,7 @@ function draw(count) {
   }
   progress.selectedDrawSeed = progress.draws.length - 1;
   render();
-  saveCurrentGame();
+  markGameChanged();
 }
 next.addEventListener("click", () => draw(1));
 all.addEventListener("click", () => draw(progress.seasonPots.length));
@@ -517,7 +652,7 @@ reset.addEventListener("click", () => {
     clearSeason();
   }
   render();
-  saveCurrentGame();
+  markGameChanged();
 });
 
 function renderSeasonProgress() {
@@ -687,7 +822,6 @@ function renderSeasonYear() {
 seasonYears.addEventListener("change", () => {
   progress.selectedHistoryYear = Number(seasonYears.value);
   renderSeasonYear();
-  saveCurrentGame();
 });
 
 function advanceSeasonYear(ranking) {
@@ -705,25 +839,23 @@ seasonNext.addEventListener("click", () => {
   renderRoster();
   render();
   showScreen("draw");
+  markGameChanged();
 });
 
 live.addEventListener("click", () => {
   progress.groupView = "draw";
   render();
-  saveCurrentGame();
 });
 canon.addEventListener("click", () => {
   progress.groupView = "canon";
   progress.selectedDrawGroup = original.findIndex(teams => teams.includes(coachTeam));
   render();
-  saveCurrentGame();
 });
 
 storyboard.addEventListener("click", () => {
   progress.groupView = "test";
   progress.selectedDrawGroup = original.findIndex(teams => teams.includes(coachTeam));
   render();
-  saveCurrentGame();
 });
 
 const roster = document.querySelector("#pots");

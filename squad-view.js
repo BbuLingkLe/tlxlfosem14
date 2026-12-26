@@ -65,10 +65,7 @@ function renderSquads() {
     roster.replaceChildren(...groups);
   }
 
-  teamSelect.onchange = () => {
-    showRoster();
-    saveCurrentGame();
-  };
+  teamSelect.onchange = showRoster;
   showRoster();
 }
 

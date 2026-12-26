@@ -5,26 +5,29 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101814">
 <title>더 클라시커 | 전국 고교 축구대회</title>
-<link rel="stylesheet" href="style.css?v=bfaf46982b">
+<link rel="stylesheet" href="style.css?v=64fdc3f0a4">
 <script src="teams.js?v=0d81b5b" defer></script>
 <script src="rosters.js?v=50f2ce9b30" defer></script>
 <script src="transfers.js?v=60fdfe25f2" defer></script>
 <script src="transfer-view.js?v=a76aa127aa" defer></script>
 <script src="players.js?v=5958aa3852" defer></script>
-<script src="league.js?v=d478c3bd3b" defer></script>
+<script src="league.js?v=91e993352a" defer></script>
 <script src="archive.js?v=63b3f91ca5" defer></script>
-<script src="squad-view.js?v=03d3eef5c5" defer></script>
+<script src="squad-view.js?v=6663e54584" defer></script>
 <script src="conference-league.js?v=990a3a966f" defer></script>
 <script src="conference-view.js?v=58ff3c262b" defer></script>
-<script src="game-save.js?v=115c10eec1" defer></script>
-<script src="app.js?v=a9ec214ff0" defer></script>
+<script src="game-save.js?v=f08ed54f4d" defer></script>
+<script src="app.js?v=5f4e1a2ec6" defer></script>
 </head>
 <body>
 <header><div class="wrap masthead"><div class="brand"><span class="mark" aria-hidden="true">✦</span> THE CLASICO</div><span class="edition">전국 고교 축구대회</span></div></header>
 <main class="wrap">
   <section id="game-modes" class="hero" aria-labelledby="game-modes-title">
     <div class="pitch" aria-hidden="true"><i></i></div>
-    <h1 id="game-modes-title" tabindex="-1">플레이 <em>모드 선택</em></h1>
+    <div class="new-game-heading">
+      <h1 id="game-modes-title" tabindex="-1">새 <em>게임</em></h1>
+      <button type="button" class="primary" data-open-save-box aria-haspopup="dialog" aria-controls="save-box">세이브박스</button>
+    </div>
     <p class="intro">전국대회는 내 추첨, 원작 편성, test로 시작할 수 있어요.</p>
     <div class="game-mode-options">
       <button type="button" class="game-mode-option" data-select-game-mode="normal" aria-labelledby="normal-mode-name" aria-describedby="normal-mode-description">
@@ -45,8 +48,15 @@
     </div>
   </section>
   <div id="game-mode-bar" class="game-mode-bar" hidden>
-    <strong id="current-game-mode"></strong>
-    <button type="button" id="open-game-modes" aria-controls="game-modes">모드 선택</button>
+    <div class="game-mode-identity">
+      <strong id="current-game-mode"></strong>
+      <small id="current-save-name" hidden></small>
+    </div>
+    <div class="game-mode-actions">
+      <button type="button" id="manual-game-save">수동 저장</button>
+      <button type="button" data-open-save-box aria-haspopup="dialog" aria-controls="save-box">세이브박스</button>
+      <button type="button" id="open-game-modes" aria-controls="game-modes">새 게임</button>
+    </div>
   </div>
   <p id="game-save-status" role="status" data-save-state="loading">저장 기록 확인 중…</p>
   <nav class="section-nav" aria-label="대회 화면" hidden>
@@ -251,5 +261,24 @@
     </aside>
   </div>
 </main>
+<dialog id="save-box" class="game-save-dialog" aria-labelledby="save-box-title">
+  <div class="save-dialog-header">
+    <h2 id="save-box-title">세이브박스</h2>
+    <form method="dialog">
+      <button type="submit" value="close" autofocus>닫기</button>
+    </form>
+  </div>
+  <p id="save-box-empty" class="league-rules">아직 저장된 게임이 없어요.</p>
+  <ul id="saved-game-list" class="save-box-list"></ul>
+</dialog>
+<dialog id="unsaved-game-dialog" class="game-save-dialog" aria-labelledby="unsaved-game-title" aria-describedby="unsaved-game-copy">
+  <h2 id="unsaved-game-title">저장되지 않은 진행</h2>
+  <p id="unsaved-game-copy" class="league-rules">지금까지의 진행을 저장하고 계속할까요?</p>
+  <form method="dialog" class="save-dialog-actions">
+    <button type="submit" value="cancel" autofocus>취소</button>
+    <button type="submit" value="discard">저장 없이 계속</button>
+    <button type="submit" value="save" class="primary">저장 후 계속</button>
+  </form>
+</dialog>
 </body>
 </html>

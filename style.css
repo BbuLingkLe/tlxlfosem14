@@ -18,9 +18,12 @@ header { border-bottom: 1px solid var(--line); }
 .mark { color: var(--page); background: var(--lime); display: grid; place-items: center; width: 31px; height: 31px; border-radius: 7px; }
 .edition, .section-head > span { color: var(--muted); font-size: 13px; }
 [hidden] { display: none !important; }
-.game-mode-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; }
+.game-mode-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 10px; padding: 8px 0; }
 .game-mode-bar strong { color: var(--lime); font-size: 13px; }
-.game-mode-bar button { min-height: 42px; }
+.game-mode-bar button { min-height: 42px; padding-inline: 9px; }
+.game-mode-identity { min-width: 0; flex: 1 1 65px; overflow-wrap: anywhere; }
+#current-save-name { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; }
+.game-mode-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 #game-save-status { margin: 0 0 8px; color: var(--muted); font-size: 12px; line-height: 1.45; text-align: end; overflow-wrap: anywhere; }
 #game-save-status[data-save-state="error"] { color: #ffd19d; font-weight: 750; }
 .section-nav { --nav-columns: 8; position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: repeat(var(--nav-columns), minmax(0, 1fr)); gap: 3px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--page); }
@@ -38,6 +41,8 @@ header { border-bottom: 1px solid var(--line); }
 .eyebrow { color: var(--lime); margin: 0; letter-spacing: .16em; font-size: 12px; font-weight: 850; }
 h1 { font-size: clamp(35px, 5.4vw, 66px); margin: 8px 0; letter-spacing: -.075em; line-height: 1.2; }
 h1 em { color: var(--lime); font-style: normal; }
+.new-game-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.new-game-heading button { min-height: 42px; min-width: 94px; }
 .intro { color: #d2dfd1; margin: 12px 0 23px; }
 .actions { gap: 9px; flex-wrap: wrap; }
 button { cursor: pointer; border: 1px solid #647768; border-radius: 8px; padding: 10px 13px; font: inherit; font-size: 13px; font-weight: 750; color: var(--text); background: #18271e; }
@@ -55,6 +60,17 @@ button:disabled { opacity: .45; cursor: default; }
 @media (max-width: 600px) {
   .game-mode-options { grid-template-columns: 1fr; }
 }
+.game-save-dialog { width: min(510px, calc(100% - 28px)); max-height: calc(100dvh - 28px); overflow: auto; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--text); }
+.game-save-dialog::backdrop { background: rgb(0 0 0 / 65%); }
+.save-dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.game-save-dialog button { min-height: 42px; padding-inline: 9px; }
+.game-save-dialog .primary { min-width: 0; }
+.save-dialog-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: 6px; margin-top: 16px; }
+.save-box-list { display: grid; gap: 7px; }
+.save-box-list > li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--page); }
+.saved-game-summary { min-width: 0; flex: 1 1 140px; display: grid; gap: 2px; overflow-wrap: anywhere; }
+.saved-game-meta, .saved-game-current { margin: 0; color: var(--muted); font-size: 12px; }
+.saved-game-current { color: var(--lime); }
 #status { margin: 12px 0 0; min-height: 20px; font-size: 13px; color: #c4d3c3; }
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 25px; padding-bottom: 42px; }
 .section-head { justify-content: space-between; min-height: 40px; margin-bottom: 11px; gap: 8px; }
