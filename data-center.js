@@ -1,3 +1,5 @@
+const matchupMinimumGames = 5;
+
 function collectHeadToHead(team, season) {
   const opponents = new Map();
   for (let year = 1; year <= progress.season; year++) {
@@ -27,11 +29,13 @@ function headToHeadRecord(team, fixtures) {
   }).get(team);
 }
 
-function matchupLabel({ played, wins, losses, difference }) {
-  if (played < 3) return "표본 부족";
-  if (wins > losses && difference > 0) return "우세";
-  if (wins < losses && difference < 0) return "열세";
-  return "백중세";
+function matchupLabel({ played, wins, losses }) {
+  if (played < matchupMinimumGames) return "표본 부족";
+  const decided = wins + losses;
+  const winShare = decided ? wins / decided : 0.5;
+  if (winShare > 0.55) return "우세";
+  if (winShare < 0.45) return "열세";
+  return "대등";
 }
 
 function renderDataCenter() {
@@ -97,7 +101,7 @@ function renderDataCenter() {
       result.append(status);
     }
     result.append(leagueElement("p",
-      "상대전적은 스코어 기준이에요. 3경기 이상 치른 상대에게 승리가 패배보다 많고 골득실이 양수면 우세, 둘 다 반대면 열세로 표시해요.",
+      `승·무·패는 스코어 기준이에요. 상성은 맞대결 ${matchupMinimumGames}경기부터 판정해요. 승패가 난 경기 중 승리 비율이 45~55%면 대등, 그보다 높으면 우세, 낮으면 열세예요. 모두 무승부면 대등이에요.`,
       "league-rules"
     ));
     const list = document.createElement("div");
@@ -131,10 +135,9 @@ function buildOpponentTable(team, meetings, selectOpponent) {
   const table = createRankingTable("학교별 상대전적", ["상대 학교", "경기", "승·무·패", "상성"]);
   table.className = "data-center-table data-center-opponents";
   const body = table.createTBody();
-  const records = [...meetings].map(([school, fixtures]) => ({ school, ...headToHeadRecord(team, fixtures) }));
-  records.sort((a, b) => b.played - a.played || a.school.localeCompare(b.school, "ko"));
-  for (const record of records) {
-    const { school, played, wins, draws, losses } = record;
+  for (const [school, fixtures] of meetings) {
+    const record = headToHeadRecord(team, fixtures);
+    const { played, wins, draws, losses } = record;
     const row = body.insertRow();
     const cell = document.createElement("th");
     cell.scope = "row";
@@ -151,10 +154,10 @@ function buildOpponentTable(team, meetings, selectOpponent) {
 }
 
 function buildHeadToHeadMatches(team, fixtures) {
-  const table = createRankingTable("최근 맞대결부터", ["시즌·경기", "스코어", "결과"]);
+  const table = createRankingTable("일정 순서로 보는 맞대결", ["시즌·경기", "스코어", "결과"]);
   table.className = "data-center-table data-center-matches";
   const body = table.createTBody();
-  for (const { year, stage, match } of [...fixtures].reverse()) {
+  for (const { year, stage, match } of fixtures) {
     const [scored, conceded] = team === match.home ? match.score : [...match.score].reverse();
     const outcome = scored > conceded ? "승" : scored < conceded ? "패" : "무";
     const label = leagueElement("th", `${year}년차 · ${stage}`);
