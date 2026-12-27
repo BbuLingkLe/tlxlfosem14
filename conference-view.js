@@ -157,18 +157,23 @@ function renderConferencePlayoffs() {
   const rounds = document.querySelector("#conference-playoff-rounds");
   const fixtures = document.querySelector("#conference-playoff-matches");
   const status = document.querySelector("#conference-playoff-status");
+  const result = progress.seasonResults[progress.season - 1];
+  const openTransfers = document.querySelector("#conference-open-transfers");
+  const nextSeason = document.querySelector("#conference-next-season");
+  const hasTransfers = complete && Array.isArray(result?.transfers);
   next.hidden = complete || !state.playoffSeeds;
   seasonEnd.hidden = !complete;
+  openTransfers.hidden = !hasTransfers;
+  nextSeason.hidden = !complete || hasTransfers;
   if (!state.playoffSeeds) {
     status.textContent = "정규리그가 끝나면 대진이 정해져요.";
     rounds.replaceChildren();
     fixtures.replaceChildren();
     return;
   }
-  const result = progress.seasonResults[progress.season - 1];
   if (complete) {
     status.textContent = `${progress.season}년차 우승 · ${result.champion}`;
-    document.querySelector("#conference-next-season").textContent = `${progress.season + 1}년차 시작 →`;
+    nextSeason.textContent = `${progress.season + 1}년차 시작 →`;
     document.querySelector("#conference-award-results").replaceChildren(renderAwards(result.awards));
   } else {
     status.textContent = `${progress.season}년차 · ${conferencePlayoffLabels[played]} 대진 확정`;

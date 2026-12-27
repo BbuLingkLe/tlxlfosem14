@@ -5,19 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101814">
 <title>더 클라시커 | 전국 고교 축구대회</title>
-<link rel="stylesheet" href="style.css?v=64fdc3f0a4">
+<link rel="stylesheet" href="style.css?v=6bbaeb838c">
 <script src="teams.js?v=0d81b5b" defer></script>
 <script src="rosters.js?v=50f2ce9b30" defer></script>
-<script src="transfers.js?v=60fdfe25f2" defer></script>
-<script src="transfer-view.js?v=a76aa127aa" defer></script>
+<script src="transfers.js?v=67719886e0" defer></script>
+<script src="transfer-view.js?v=40a556c2ce" defer></script>
 <script src="players.js?v=5958aa3852" defer></script>
 <script src="league.js?v=91e993352a" defer></script>
 <script src="archive.js?v=63b3f91ca5" defer></script>
 <script src="squad-view.js?v=6663e54584" defer></script>
 <script src="conference-league.js?v=990a3a966f" defer></script>
-<script src="conference-view.js?v=58ff3c262b" defer></script>
+<script src="conference-view.js?v=a6cb61e613" defer></script>
 <script src="game-save.js?v=f08ed54f4d" defer></script>
-<script src="app.js?v=5f4e1a2ec6" defer></script>
+<script src="app.js?v=abe795c154" defer></script>
 </head>
 <body>
 <header><div class="wrap masthead"><div class="brand"><span class="mark" aria-hidden="true">✦</span> THE CLASICO</div><span class="edition">전국 고교 축구대회</span></div></header>
@@ -42,7 +42,7 @@
       </button>
       <button type="button" class="game-mode-option" data-select-game-mode="league" aria-labelledby="league-mode-name" aria-describedby="league-mode-description">
         <strong id="league-mode-name">리그 모드</strong>
-        <span id="league-mode-description">동부·서부 32팀이 정규리그를 치르고, 각 상위 6팀이 플레이오프에 진출해요.</span>
+        <span id="league-mode-description">동부·서부 각 상위 6팀이 플레이오프에 진출해요. 시즌이 끝나면 선수들이 이적해요.</span>
         <span class="game-mode-arrow" aria-hidden="true">→</span>
       </button>
     </div>
@@ -111,6 +111,7 @@
     <div id="conference-playoff-rounds" class="touch-options" role="group" aria-label="플레이오프 라운드"></div>
     <div id="conference-playoff-matches"></div>
     <div id="conference-season-end" class="conference-season-end" hidden>
+      <button type="button" id="conference-open-transfers" class="primary" aria-controls="transfers-screen" hidden>이적 기간 보기 →</button>
       <button type="button" id="conference-next-season" class="primary">다음 시즌 시작 →</button>
       <details id="conference-awards">
         <summary>시즌 개인상과 베스트 11</summary>
@@ -223,6 +224,9 @@
   </section>
   <section id="transfers-screen" class="screen" aria-labelledby="transfers-title" data-screen="transfers" hidden>
     <h2 id="transfers-title" tabindex="-1">이적 기간</h2>
+    <div id="league-transfer-next-action" class="actions" hidden>
+      <button type="button" id="league-transfer-next" class="primary" aria-controls="conference-regular">다음 시즌 시작 →</button>
+    </div>
     <div id="transfer-controls"></div>
     <div id="transfer-next-action" class="actions" hidden></div>
   </section>

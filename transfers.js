@@ -3,18 +3,22 @@ const transferPlayerOrigins = new Map();
 const transferRatingPoints = new Map();
 const appliedTransferWindows = new WeakSet();
 
+function transfersEnabled() {
+  return gameMode === "transfer" || gameMode === "league";
+}
+
 function getCurrentRoster(team) {
-  const roster = gameMode === "transfer" ? transferRosters.get(team) : undefined;
+  const roster = transfersEnabled() ? transferRosters.get(team) : undefined;
   return roster ?? recordedRosters[team] ?? {};
 }
 
 function getPlayerOrigin(team, name) {
-  if (gameMode !== "transfer") return team;
+  if (!transfersEnabled()) return team;
   return transferPlayerOrigins.get(playerKey({ team, name })) ?? team;
 }
 
 function transferStrength(team) {
-  if (gameMode !== "transfer") return 0;
+  if (!transfersEnabled()) return 0;
   return (transferRatingPoints.get(team) ?? 0) / 500;
 }
 
@@ -28,39 +32,46 @@ function eligibleTransferPlayers(team) {
 }
 
 function planTransferWindow(result) {
-  if (gameMode !== "transfer") return [];
+  if (!transfersEnabled()) return [];
   if (result.transfers) return result.transfers;
 
+  const isLeague = gameMode === "league";
+  const random = isLeague ? leagueTransferRandom(result) : Math.random;
+  const schoolLimit = isLeague ? 3 : 1;
   const currentRanks = new Map(result.ranking.map((team, index) => [team, 1 - index / allTeams.length]));
   const previousFinishes = progress.seasonResults.at(-2)?.finishes;
   const schools = allTeams.map(team => {
     const originalSize = Object.values(recordedRosters[team] ?? {}).flat().length;
-    const minimumRoster = Math.max(1, Math.ceil(originalSize * 0.65));
+    const minimumRoster = Math.max(1, Math.ceil(originalSize * (isLeague ? 0.60 : 0.65)));
+    const maximumRoster = isLeague ? Math.max(11, originalSize + 3) : Infinity;
     const attraction = 0.30 * (schoolPrestige(team) / 0.08)
       + 0.20 * (previousSeasonStrength(team) / 24)
       + 0.10 * ((previousFinishes?.get(team) ?? 0) / 4)
       + 0.20 * (currentRanks.get(team) ?? 0)
       + 0.20 * ((result.finishes.get(team) ?? 0) / 4);
-    return {
-      team, attraction, minimumRoster, players: eligibleTransferPlayers(team), recruited: false, released: false
-    };
+    const players = eligibleTransferPlayers(team);
+    const depth = Object.fromEntries(Object.keys(positionNames).map(position =>
+      [position, players.filter(player => player.position === position).length]
+    ));
+    return { team, attraction, minimumRoster, maximumRoster, players, depth, recruited: 0, released: 0 };
   });
 
-  const limit = 3 + Math.floor(Math.random() * 4);
+  const limit = isLeague ? 18 + Math.floor(random() * 11) : 3 + Math.floor(random() * 4);
   const moves = [];
   const movedPlayers = new Set();
   while (moves.length < limit) {
     const candidates = [];
     for (const source of schools) {
-      if (source.released || source.players.length <= source.minimumRoster) continue;
+      if (source.released >= schoolLimit || source.players.length <= source.minimumRoster) continue;
       for (const player of source.players) {
         if (movedPlayers.has(player)) continue;
-        const sourceDepth = source.players.filter(({ position }) => position === player.position).length;
+        const sourceDepth = source.depth[player.position];
         // Thin positions can still see movement over a long career, but less often.
         const releaseWeight = sourceDepth > 1 ? 1 : 0.35;
         for (const target of schools) {
-          if (target === source || target.recruited || target.players.some(({ name }) => player.name === name)) continue;
-          const targetDepth = target.players.filter(({ position }) => position === player.position).length;
+          if (target === source || target.recruited >= schoolLimit || target.players.length >= target.maximumRoster
+            || target.players.some(({ name }) => player.name === name)) continue;
+          const targetDepth = target.depth[player.position];
           const vacancy = targetDepth < formation[player.position] ? 0.20 : 0;
           const appeal = Math.max(0.10, 0.48 + 0.80 * (target.attraction - source.attraction) + vacancy);
           const playingTime = Math.min(1, formation[player.position] / (targetDepth + 1));
@@ -71,21 +82,37 @@ function planTransferWindow(result) {
     }
     if (!candidates.length) break;
 
-    const { source, target, player } = drawTransfer(candidates);
+    const { source, target, player } = drawTransfer(candidates, random);
     const originalTeam = getPlayerOrigin(source.team, player.name);
     moves.push({ name: player.name, position: player.position, source: source.team, target: target.team, originalTeam });
     movedPlayers.add(player);
-    source.released = true;
+    source.released++;
+    source.depth[player.position]--;
     source.players.splice(source.players.indexOf(player), 1);
-    target.recruited = true;
+    target.recruited++;
+    target.depth[player.position]++;
     target.players.push(player);
   }
   return moves;
 }
 
-function drawTransfer(candidates) {
+function leagueTransferRandom(result) {
+  // Reopening a finished season from an older save should give the same window.
+  let state = progress.season;
+  for (const { matches } of result.matchRounds) {
+    for (const { score: [home, away] } of matches) {
+      state = (Math.imul(state, 31) + 1 + home * 17 + away) >>> 0;
+    }
+  }
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 0x100000000;
+  };
+}
+
+function drawTransfer(candidates, random) {
   const total = candidates.reduce((sum, { weight }) => sum + weight, 0);
-  let roll = Math.random() * total;
+  let roll = random() * total;
   for (const candidate of candidates) {
     roll -= candidate.weight;
     if (roll < 0) return candidate;
@@ -94,7 +121,7 @@ function drawTransfer(candidates) {
 }
 
 function applyTransferWindow(result) {
-  if (gameMode !== "transfer" || !result.transfers || appliedTransferWindows.has(result)) return;
+  if (!transfersEnabled() || !result.transfers || appliedTransferWindows.has(result)) return;
   for (const move of result.transfers) applyPlayerMove(move);
   appliedTransferWindows.add(result);
 }

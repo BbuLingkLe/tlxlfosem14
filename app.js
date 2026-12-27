@@ -111,7 +111,7 @@ async function saveCurrentGame(type) {
   if (!canSaveGame || !activeGameSlot) return false;
   const { id } = activeGameSlot;
   const version = gameChangeVersion;
-  const transferState = gameMode === "transfer"
+  const transferState = transfersEnabled()
     ? { rosters: transferRosters, origins: transferPlayerOrigins, ratingPoints: transferRatingPoints }
     : undefined;
   const write = saveGameSlot(activeGameSlot, progress, transferState, type);
@@ -188,6 +188,7 @@ function activateGame(slot, game, transferState) {
   progress.saveRoundCount ??= slot.roundCount ?? 0;
   gameChangeVersion = savedChangeVersion = 0;
   restoreTransferState(transferState);
+  if (gameMode === "league") prepareLeagueTransferWindow();
   document.querySelector("#current-game-mode").textContent = gameModeLabels[gameMode];
   currentSaveName.textContent = slot.name;
   currentSaveName.hidden = false;
@@ -324,7 +325,7 @@ function renderScreens() {
     playoffs: conference ? conference.playedMatchdays === conference.matchdays.length : null,
     rankings: conference ? conference.playedMatchdays > 0 : started,
     history: progress.seasonResults.length > 0,
-    transfers: gameMode === "transfer" ? true : null,
+    transfers: transfersEnabled() ? true : null,
     squads: true,
     champions: true
   };
@@ -424,25 +425,39 @@ document.querySelector("#conference-next-matchday").addEventListener("click", ()
   recordGameRound();
 });
 document.querySelector("#conference-open-playoffs").addEventListener("click", () => showScreen("playoffs"));
+document.querySelector("#conference-open-transfers").addEventListener("click", () => showScreen("transfers"));
 document.querySelector("#conference-next-playoff").addEventListener("click", () => {
   const league = progress.conferenceLeague;
   if (!advanceConferencePlayoffs(league)) return;
   const result = finishConferenceSeason(league);
   if (result) {
     progress.seasonResults.push(result);
+    prepareLeagueTransferWindow();
     progress.selectedHistoryYear = progress.seasonResults.length - 1;
   }
   showScreen("playoffs");
   recordGameRound();
 });
-document.querySelector("#conference-next-season").addEventListener("click", () => {
+
+function prepareLeagueTransferWindow() {
+  const index = progress.season - 1;
+  const result = progress.seasonResults[index];
+  if (!result || Array.isArray(result.transfers)) return;
+  progress.seasonResults[index] = { ...result, transfers: planTransferWindow(result) };
+}
+
+function advanceLeagueSeason() {
   const result = progress.seasonResults[progress.season - 1];
-  if (!result) return;
+  if (result?.mode !== "league") return;
+  applyTransferWindow(result);
   advanceSeasonYear(result.ranking);
   progress.conferenceLeague = createConferenceSeason(progress.season);
   showScreen("regularSeason");
   markGameChanged();
-});
+}
+
+document.querySelector("#conference-next-season").addEventListener("click", advanceLeagueSeason);
+document.querySelector("#league-transfer-next").addEventListener("click", advanceLeagueSeason);
 
 function renderPagedTable(container, table) {
   const rows = [...table.tBodies[0].rows];
