@@ -12,6 +12,7 @@ const tournamentRanking = document.querySelector("#tournament-ranking");
 const rankingUpdate = document.querySelector("#ranking-update");
 const rankingTable = document.querySelector("#ranking-table");
 const stageNames = ["16강", "8강", "4강", "결승"];
+const cupMatchRoundLabels = ["조별 1라운드", "조별 2라운드", "조별 3라운드", ...stageNames.slice(0, 3), "결승·3·4위전"];
 
 const hyesin = "강원 혜신외고";
 const hyesinWinChance = 0.88;
@@ -429,6 +430,14 @@ function playedMatchRounds() {
   return groupRounds.concat(knockoutRounds);
 }
 
+function labelMatchRounds(rounds, regularMatchdays = 0) {
+  return rounds.map((matches, index) => {
+    const label = regularMatchdays === 0 ? cupMatchRoundLabels[index]
+      : index < regularMatchdays ? `정규리그 ${index + 1}라운드` : conferencePlayoffLabels[index - regularMatchdays];
+    return { label, matches };
+  });
+}
+
 function updatePlayerRankings() {
   const stage = progress.knockoutStages.length;
   const label = stage ? `${stageNames[stage - 1]} 후`
@@ -699,11 +708,10 @@ knockoutNext.addEventListener("click", () => {
     finishes.set(final.thirdPlace.winner, 2.5);
     const rounds = playedMatchRounds();
     const players = [...collectPlayerTotals(rounds.flat()).values()];
-    const labels = ["조별 1라운드", "조별 2라운드", "조별 3라운드", "16강", "8강", "4강", "결승·3·4위전"];
     const result = {
       awards: tournamentAwards(players),
       players,
-      matchRounds: rounds.map((matches, index) => ({ label: labels[index], matches })),
+      matchRounds: labelMatchRounds(rounds),
       mode: progress.leagueMode,
       champion: final.winner,
       runnerUp: final.winner === final.home ? final.away : final.home,

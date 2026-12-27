@@ -153,9 +153,6 @@ function finishConferenceSeason(state) {
   finishes.set(champion, 4);
   const rounds = conferencePlayedRounds(state);
   const players = [...collectPlayerTotals(rounds.flat()).values()];
-  const matchRounds = rounds.map((matches, index) => ({
-    label: index < state.matchdays.length ? `정규리그 ${index + 1}라운드` : conferencePlayoffLabels[index - state.matchdays.length],
-    matches
-  }));
+  const matchRounds = labelMatchRounds(rounds, state.matchdays.length);
   return { mode: "league", champion, runnerUp, awards: tournamentAwards(players), players, matchRounds, ranking, finishes, conferenceStandings: conferenceTables };
 }

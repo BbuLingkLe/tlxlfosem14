@@ -26,9 +26,9 @@ header { border-bottom: 1px solid var(--line); }
 .game-mode-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 #game-save-status { margin: 0 0 8px; color: var(--muted); font-size: 12px; line-height: 1.45; text-align: end; overflow-wrap: anywhere; }
 #game-save-status[data-save-state="error"] { color: #ffd19d; font-weight: 750; }
-.section-nav { --nav-columns: 8; position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: repeat(var(--nav-columns), minmax(0, 1fr)); gap: 3px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--page); }
-.section-nav[data-game-mode="transfer"] { --nav-columns: 9; }
-.section-nav[data-game-mode="league"] { --nav-columns: 7; gap: 6px; padding: 6px; }
+.section-nav { --nav-columns: 9; position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: repeat(var(--nav-columns), minmax(0, 1fr)); gap: 3px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--page); }
+.section-nav[data-game-mode="transfer"] { --nav-columns: 10; }
+.section-nav[data-game-mode="league"] { --nav-columns: 8; gap: 6px; padding: 6px; }
 .section-nav button { min-height: 42px; padding: 6px 3px; border-color: transparent; background: transparent; white-space: nowrap; }
 .section-nav button[aria-pressed=true], .touch-options button[aria-pressed=true], .player-ranking-tabs button[aria-pressed=true] { border-color: var(--lime); color: var(--lime); background: #263729; }
 .section-nav[data-game-mode="league"] button {
@@ -123,7 +123,7 @@ summary span { float: right; color: var(--muted); font-weight: 500; }
   .masthead { height: 54px; }
 }
 
-:is(#league, #knockout, #rankings-screen, #squads-screen, #season-history, #transfers-screen, #champions-screen, #conference-regular, #conference-playoffs) { margin: 16px 0 26px; padding: 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+:is(#league, #knockout, #rankings-screen, #squads-screen, #data-center, #season-history, #transfers-screen, #champions-screen, #conference-regular, #conference-playoffs) { margin: 16px 0 26px; padding: 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
 .league-header, .league-controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .league-header { justify-content: space-between; }
 #league-status, .league-rules { margin: 6px 0; color: var(--muted); font-size: 13px; }
@@ -144,7 +144,7 @@ summary span { float: right; color: var(--muted); font-weight: 500; }
 .qualifier-pools h4, .bracket-title { margin: 0 0 6px; color: var(--lime); font-size: 13px; }
 .qualifier-pools li { padding: 3px 0; font-size: 12px; }
 @media (max-width: 740px) {
-  :is(#league, #knockout, #rankings-screen, #squads-screen, #season-history, #transfers-screen, #champions-screen, #conference-regular, #conference-playoffs) { padding: 13px; }
+  :is(#league, #knockout, #rankings-screen, #squads-screen, #data-center, #season-history, #transfers-screen, #champions-screen, #conference-regular, #conference-playoffs) { padding: 13px; }
   .league-details { grid-template-columns: 1fr; }
 }
 
@@ -217,21 +217,14 @@ summary span { float: right; color: var(--muted); font-weight: 500; }
 #league-qualified, #season-end details { margin-top: 12px; }
 #league-qualified-pools { padding: 0 12px 10px; }
 #team-ranking-title { margin: 12px 0 6px; }
-@media (max-width: 600px) {
-  .section-nav { --nav-columns: 4; }
-  .section-nav[data-game-mode="transfer"] { --nav-columns: 3; }
-  .section-nav [data-open-screen="champions"] { grid-column: -2 / -1; }
-}
-
 @media (max-width: 800px) {
-  .section-nav[data-game-mode="league"] { --nav-columns: 12; }
-  .section-nav[data-game-mode="league"] button {
+  .section-nav, .section-nav[data-game-mode="transfer"] { --nav-columns: 12; }
+  .section-nav button { grid-column: span 4; }
+  .section-nav[data-game-mode="transfer"] :is([data-open-screen="draw"], [data-open-screen="groups"], [data-open-screen="league"], [data-open-screen="knockout"]) {
     grid-column: span 3;
-    padding-inline: 1px;
   }
-  .section-nav[data-game-mode="league"] :is([data-open-screen="history"], [data-open-screen="transfers"], [data-open-screen="champions"]) {
-    grid-column: span 4;
-  }
+  .section-nav[data-game-mode="league"] { --nav-columns: 4; }
+  .section-nav[data-game-mode="league"] button { grid-column: auto; padding-inline: 1px; }
 }
 
 #draw-preview { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 14px; }
@@ -324,6 +317,46 @@ summary span { float: right; color: var(--muted); font-weight: 500; }
 
 #conference-regular .primary, #conference-playoffs .primary, #conference-matchday { min-height: 42px; }
 .conference-views { padding-top: 8px; border-top: 1px solid var(--line); }
+.data-center-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 14px 0 18px; }
+.data-center-filters label { display: grid; gap: 4px; min-width: 0; color: var(--muted); font-size: 12px; font-weight: 700; }
+.data-center-filters select {
+  width: 100%;
+  min-height: 44px;
+  padding-inline: 7px;
+  border: 1px solid #647768;
+  border-radius: 8px;
+  background: var(--page);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+#data-center-result h3 { margin: 0 0 9px; font-size: 16px; scroll-margin-top: 150px; }
+.data-center-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0 0 10px; }
+.data-center-stats div { padding: 8px 5px; border: 1px solid var(--line); border-radius: 8px; background: var(--page); text-align: center; }
+.data-center-stats dt { color: var(--muted); font-size: 11px; }
+.data-center-stats dd { margin: 4px 0 0; font-weight: 800; font-size: 14px; overflow-wrap: anywhere; }
+.data-center-matchup { margin: 8px 0; font-size: 14px; font-weight: 800; }
+#data-center [data-matchup="우세"] { color: var(--lime); }
+#data-center [data-matchup="열세"] { color: #ffc3a8; }
+#data-center [data-matchup="표본 부족"] { color: var(--muted); }
+.data-center-table { width: 100%; margin-top: 10px; table-layout: fixed; border-collapse: collapse; font-size: 12px; }
+.data-center-table :is(th, td) { padding: 7px 3px; border-bottom: 1px solid var(--line); text-align: center; overflow-wrap: anywhere; }
+.data-center-table :is(th, td):first-child { text-align: left; word-break: keep-all; }
+.data-center-table thead th { color: var(--muted); background: #1e2b23; }
+.data-center-table tbody th { font-weight: 600; }
+.data-center-table td { font-variant-numeric: tabular-nums; }
+.data-center-table small { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; }
+.data-center-opponents thead th:first-child { width: 44%; }
+.data-center-opponents thead th:nth-child(2) { width: 12%; }
+.data-center-opponents thead th:nth-child(3) { width: 23%; }
+.data-center-opponents tbody th { padding-block: 3px; }
+.data-center-opponents button { width: 100%; min-height: 44px; padding: 5px 6px; text-align: left; font-size: 12px; }
+.data-center-matches thead th:first-child { width: 62%; }
+.data-center-matches thead th:nth-child(2) { width: 23%; }
+@media (max-width: 440px) {
+  .data-center-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .data-center-filters label:last-child { grid-column: 1 / -1; }
+}
 .conference-standings-table { width: 100%; table-layout: fixed; border-collapse: collapse; margin: 8px 0; font-size: 12px; }
 .conference-standings-table caption { padding: 6px 0 10px; text-align: left; font-weight: 800; font-size: 15px; }
 .conference-standings-key {

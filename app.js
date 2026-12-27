@@ -327,6 +327,7 @@ function renderScreens() {
     history: progress.seasonResults.length > 0,
     transfers: transfersEnabled() ? true : null,
     squads: true,
+    dataCenter: true,
     champions: true
   };
   if (!available[progress.activeScreen]) progress.activeScreen = conference ? "regularSeason" : "draw";
@@ -346,6 +347,7 @@ function showScreen(name) {
   if (progress.activeScreen === "transfers") renderTransfers();
   if (progress.activeScreen === "history") renderSeasonHistory();
   if (progress.activeScreen === "squads") renderSquads();
+  if (progress.activeScreen === "dataCenter") renderDataCenter();
   if (progress.activeScreen === "champions") renderChampions();
   if (progress.activeScreen === "regularSeason") renderConferenceSeason();
   if (progress.activeScreen === "playoffs") renderConferencePlayoffs();
