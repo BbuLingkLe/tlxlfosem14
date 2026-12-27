@@ -324,17 +324,42 @@ summary span { float: right; color: var(--muted); font-weight: 500; }
 
 #conference-regular .primary, #conference-playoffs .primary, #conference-matchday { min-height: 42px; }
 .conference-views { padding-top: 8px; border-top: 1px solid var(--line); }
-.conference-standings-table { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 12px; }
-.conference-standings-table caption { padding: 5px 0 8px; text-align: left; font-weight: 800; font-size: 14px; }
-.conference-standings-table :is(th, td) { padding: 6px 4px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.conference-standings-table :is(th, td):nth-child(2) { text-align: left; white-space: normal; }
-.conference-standings-table thead th { color: var(--muted); }
+.conference-standings-table { width: 100%; table-layout: fixed; border-collapse: collapse; margin: 8px 0; font-size: 12px; }
+.conference-standings-table caption { padding: 6px 0 10px; text-align: left; font-weight: 800; font-size: 15px; }
+.conference-standings-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+.conference-key-bye { color: var(--lime); }
+.conference-standings-table :is(th, td) {
+  height: 30px;
+  padding: 4px 3px;
+  border-bottom: 1px solid var(--line);
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.conference-standings-table :is(th, td):nth-child(2) {
+  padding-inline: 4px;
+  text-align: left;
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.conference-standings-table thead th { width: 11%; background: #1e2b23; color: var(--muted); }
+.conference-standings-table thead th:first-child { width: 8%; }
+.conference-standings-table thead th:nth-child(2) { width: auto; }
+.conference-standings-table thead th:nth-child(4) { width: 16%; }
 .conference-standings-table td:last-child { font-weight: 800; }
-.conference-standings-table tr.conference-bye { background: #2a3927; }
-.conference-standings-table tr.conference-qualified { background: #202d23; }
-.conference-standings-table tr.conference-bye :is(th, td):first-child { color: var(--lime); }
-.conference-status-tag { display: inline-block; margin-inline-start: 5px; color: var(--muted); font-size: 10px; white-space: nowrap; }
-.conference-bye .conference-status-tag { color: var(--lime); }
+.conference-rank { display: inline-block; min-width: 20px; padding: 2px; border-radius: 4px; font-weight: 750; }
+.conference-bye .conference-rank { background: #364729; color: var(--lime); }
+.conference-qualified .conference-rank { background: #293a30; color: #c9dccd; }
+#conference-standings > .league-rules { word-break: keep-all; }
 .conference-match-list { display: grid; gap: 6px; }
 .conference-match-list > li { min-width: 0; padding: 7px; border: 1px solid var(--line); border-radius: 8px; }
 .conference-match-list > li > span { min-width: 0; overflow-wrap: anywhere; }
@@ -350,5 +375,7 @@ summary span { float: right; color: var(--muted); font-weight: 500; }
 }
 @media (max-width: 600px) {
   #conference-playoff-rounds { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .conference-status-tag { display: block; margin-inline-start: 0; }
+  .conference-standings-table thead th { width: 2.65em; }
+  .conference-standings-table thead th:first-child { width: 2.5em; }
+  .conference-standings-table thead th:nth-child(4) { width: 4.6em; }
 }

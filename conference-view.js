@@ -18,7 +18,19 @@ function conferenceViewState(state) {
 
 function buildConferenceStandingsTable(name, records, complete = true) {
   const table = leagueElement("table", "", "conference-standings-table");
-  table.createCaption().textContent = `${name} 콘퍼런스 순위표`;
+  const caption = table.createCaption();
+  caption.textContent = `${name} 콘퍼런스 순위표`;
+  const started = records.some(({ played }) => played > 0);
+  const key = leagueElement("span", "", "conference-standings-key");
+  if (started) {
+    key.append(
+      leagueElement("span", complete ? "1–2위 준결승 직행" : "1–2위 준결승 직행권", "conference-key-bye"),
+      leagueElement("span", complete ? "3–6위 플레이오프 진출" : "3–6위 플레이오프권")
+    );
+  } else {
+    key.textContent = "첫 라운드가 끝나면 순위가 표시돼요.";
+  }
+  caption.append(key);
   const head = table.createTHead().insertRow();
   for (const title of ["순위", "학교", "경기", "승·무·패", "득실", "승점"]) {
     const cell = leagueElement("th", title);
@@ -28,16 +40,14 @@ function buildConferenceStandingsTable(name, records, complete = true) {
   const body = table.createTBody();
   records.forEach(({ team, played, wins, draws, losses, difference, points }, index) => {
     const row = body.insertRow();
-    if (index < 2) row.classList.add("conference-bye");
-    else if (index < 6) row.classList.add("conference-qualified");
+    if (started && index < 2) row.classList.add("conference-bye");
+    else if (started && index < 6) row.classList.add("conference-qualified");
     const school = leagueElement("th", team, team === coachTeam ? "hanbit" : "");
     school.scope = "row";
-    if (index < 6) {
-      const tag = index < 2 ? (complete ? "준결승 직행" : "준결승 직행권") : (complete ? "플레이오프" : "플레이오프권");
-      school.append(leagueElement("small", tag, "conference-status-tag"));
-    }
+    const rank = leagueElement("td", "");
+    rank.append(leagueElement("span", started ? index + 1 : "–", "conference-rank"));
     row.append(
-      leagueElement("td", index + 1), school, leagueElement("td", played),
+      rank, school, leagueElement("td", played),
       leagueElement("td", [wins, draws, losses].join("·")),
       leagueElement("td", difference > 0 ? `+${difference}` : difference), leagueElement("td", points)
     );
