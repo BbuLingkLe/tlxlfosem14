@@ -28,9 +28,23 @@ header { border-bottom: 1px solid var(--line); }
 #game-save-status[data-save-state="error"] { color: #ffd19d; font-weight: 750; }
 .section-nav { --nav-columns: 8; position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: repeat(var(--nav-columns), minmax(0, 1fr)); gap: 3px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--page); }
 .section-nav[data-game-mode="transfer"] { --nav-columns: 9; }
-.section-nav[data-game-mode="league"] { --nav-columns: 7; }
+.section-nav[data-game-mode="league"] { --nav-columns: 7; gap: 6px; padding: 6px; }
 .section-nav button { min-height: 42px; padding: 6px 3px; border-color: transparent; background: transparent; white-space: nowrap; }
 .section-nav button[aria-pressed=true], .touch-options button[aria-pressed=true], .player-ranking-tabs button[aria-pressed=true] { border-color: var(--lime); color: var(--lime); background: #263729; }
+.section-nav[data-game-mode="league"] button {
+  min-height: 44px;
+  border-color: var(--line);
+  background: var(--surface);
+}
+.section-nav[data-game-mode="league"] button:disabled {
+  background: var(--page);
+  color: var(--muted);
+  opacity: .75;
+}
+.section-nav[data-game-mode="league"] button[aria-pressed="true"] {
+  border-color: var(--lime);
+  background: #263729;
+}
 .screen { margin-top: 16px; }
 .hero { margin: 16px 0 32px; padding: 35px 38px 23px; position: relative; isolation: isolate; overflow: hidden; border: 1px solid #405542; border-radius: 18px; background: linear-gradient(105deg, #1b2b21 14%, #243a28 100%); }
 .pitch { pointer-events: none; position: absolute; z-index: -1; top: -55px; right: -43px; width: 55%; height: 390px; transform: rotate(-14deg); border: 1px solid #adc19a35; background: repeating-linear-gradient(90deg, #acc4970b 0 11%, transparent 11% 22%); }
@@ -207,6 +221,17 @@ summary span { float: right; color: var(--muted); font-weight: 500; }
   .section-nav { --nav-columns: 4; }
   .section-nav[data-game-mode="transfer"] { --nav-columns: 3; }
   .section-nav [data-open-screen="champions"] { grid-column: -2 / -1; }
+}
+
+@media (max-width: 800px) {
+  .section-nav[data-game-mode="league"] { --nav-columns: 12; }
+  .section-nav[data-game-mode="league"] button {
+    grid-column: span 3;
+    padding-inline: 1px;
+  }
+  .section-nav[data-game-mode="league"] :is([data-open-screen="history"], [data-open-screen="transfers"], [data-open-screen="champions"]) {
+    grid-column: span 4;
+  }
 }
 
 #draw-preview { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 14px; }
