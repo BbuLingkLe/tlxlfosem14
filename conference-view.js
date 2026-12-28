@@ -16,7 +16,7 @@ function conferenceViewState(state) {
   return view;
 }
 
-function buildConferenceStandingsTable(name, records, complete = true) {
+function buildConferenceStandingsTable(name, records, form, complete = true) {
   const table = leagueElement("table", "", "conference-standings-table");
   const caption = table.createCaption();
   caption.textContent = `${name} 콘퍼런스 순위표`;
@@ -37,6 +37,7 @@ function buildConferenceStandingsTable(name, records, complete = true) {
     cell.scope = "col";
     head.append(cell);
   }
+  addTeamFormHeading(table);
   const body = table.createTBody();
   records.forEach(({ team, played, wins, draws, losses, difference, points }, index) => {
     const row = body.insertRow();
@@ -44,6 +45,7 @@ function buildConferenceStandingsTable(name, records, complete = true) {
     else if (started && index < 6) row.classList.add("conference-qualified");
     const school = leagueElement("th", team, team === coachTeam ? "hanbit" : "");
     school.scope = "row";
+    appendTeamForm(school, form.get(team));
     const rank = leagueElement("td", "");
     rank.append(leagueElement("span", started ? index + 1 : "–", "conference-rank"));
     row.append(
@@ -117,7 +119,8 @@ function renderConferenceSeason() {
   const { name, teams } = state.conferences[view.conference];
   if (showingStandings) {
     standings.replaceChildren(
-      buildConferenceStandingsTable(name, conferenceStandings(state, view.conference), complete),
+      buildConferenceStandingsTable(name, conferenceStandings(state, view.conference),
+        collectRecentForm(state.matchdays.slice(0, played)), complete),
       leagueElement("p", "승리 3점 · 무승부 1점. 승점이 같으면 골득실, 다득점, 다승, 학교 이름 순으로 정해요.", "league-rules")
     );
     return;

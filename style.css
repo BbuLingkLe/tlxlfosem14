@@ -318,6 +318,7 @@ summary span { float: right; color: var(--muted); font-weight: 500; }
 #conference-regular .primary, #conference-playoffs .primary, #conference-matchday { min-height: 42px; }
 .conference-views { padding-top: 8px; border-top: 1px solid var(--line); }
 .data-center-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 14px 0 18px; }
+.data-center-filters:has(> label[hidden]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .data-center-filters label { display: grid; gap: 4px; min-width: 0; color: var(--muted); font-size: 12px; font-weight: 700; }
 .data-center-filters select {
   width: 100%;
@@ -353,9 +354,30 @@ summary span { float: right; color: var(--muted); font-weight: 500; }
 .data-center-opponents button { width: 100%; min-height: 44px; padding: 5px 6px; text-align: left; font-size: 12px; }
 .data-center-matches thead th:first-child { width: 62%; }
 .data-center-matches thead th:nth-child(2) { width: 23%; }
+.data-center-matches .previous-match { margin-top: 5px; }
+.match-result-badge {
+  display: inline-grid;
+  min-width: 21px;
+  height: 21px;
+  padding-inline: 3px;
+  place-items: center;
+  border-radius: 3px;
+  background: #354139;
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  vertical-align: middle;
+}
+.match-result-badge[data-outcome="승"] { background: #285b36; color: #edffef; }
+.match-result-badge[data-outcome="무"] { background: #4a5051; color: #f4f6f6; }
+.match-result-badge[data-outcome="패"] { background: #863b3d; color: #fff0ef; }
+.team-form-heading { display: block; margin-top: 2px; color: var(--muted); font-size: 10px; font-weight: 600; }
+.team-form { display: flex; gap: 2px; margin-top: 4px; color: var(--muted); font-size: 10px; }
+.team-form .match-result-badge { min-width: 13px; height: 14px; padding-inline: 0; border-radius: 2px; font-size: 9px; }
 @media (max-width: 440px) {
   .data-center-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .data-center-filters label:last-child { grid-column: 1 / -1; }
+  .data-center-filters:not(:has(> label[hidden])) label:last-child { grid-column: 1 / -1; }
 }
 .conference-standings-table { width: 100%; table-layout: fixed; border-collapse: collapse; margin: 8px 0; font-size: 12px; }
 .conference-standings-table caption { padding: 6px 0 10px; text-align: left; font-weight: 800; font-size: 15px; }

@@ -709,6 +709,12 @@ function renderChampions() {
   }));
 }
 
+function archivedTeamForm(entry, regularSeasonOnly = false) {
+  const rounds = entry.matchRounds ?? [];
+  const selected = regularSeasonOnly ? rounds.filter(({ label }) => label.startsWith("정규리그 ")) : rounds;
+  return collectRecentForm(selected.map(({ matches }) => matches));
+}
+
 function renderSeasonRanking(entry, index) {
   const previousRanks = index === 0 ? firstSeasonRanks : new Map(
     progress.seasonResults[index - 1].ranking.map((team, position) => [team, position + 1])
@@ -718,11 +724,14 @@ function renderSeasonRanking(entry, index) {
   const comparison = index === 0 ? "최초 순위" : "전년 최종";
   const rankingName = entry.mode === "league" ? "정규리그 종합 순위" : "시즌말 랭킹";
   const table = createRankingTable(`${index + 1}년차 ${rankingName}`, ["최종", "학교", comparison, "변화"]);
+  addTeamFormHeading(table);
+  const form = archivedTeamForm(entry, entry.mode === "league");
   const body = table.createTBody();
   entry.ranking.forEach((team, position) => {
     const rank = position + 1;
     const previous = previousRanks.get(team);
-    appendRankingRow(body, team, [`${rank}위`, team, previous ? `${previous}위` : "미랭크", rankingMovement(previous, rank)]);
+    const row = appendRankingRow(body, team, [`${rank}위`, team, previous ? `${previous}위` : "미랭크", rankingMovement(previous, rank)]);
+    appendTeamForm(row.cells[1], form.get(team));
   });
   renderPagedTable(frame, table);
   return frame;
@@ -737,6 +746,8 @@ function renderSeasonPlacements(entry) {
     : [[4, "우승"], [3, "준우승"], [2.5, "3위"], [2, "4강"], [1, "8강"], [0.5, "16강"], [0, "조별리그"]]);
   const records = collectTeamRecords(entry);
   const table = createRankingTable("대회 최종 순위", ["순위", "학교", "대회 성적", "승·무·패"]);
+  addTeamFormHeading(table);
+  const form = archivedTeamForm(entry);
   const body = table.createTBody();
   const teams = [...entry.ranking].sort((a, b) => entry.finishes.get(b) - entry.finishes.get(a));
   let place = 1;
@@ -746,7 +757,8 @@ function renderSeasonPlacements(entry) {
     const unresolved = entry.mode === "test" && finish === 2;
     const outcome = finish === 2 && !unresolved && !isConference ? "3·4위전 패" : labels.get(finish);
     const { wins, draws, losses } = records.get(team);
-    appendRankingRow(body, team, [unresolved ? "—" : `${place}위`, team, outcome, [wins, draws, losses].join("–")]);
+    const row = appendRankingRow(body, team, [unresolved ? "—" : `${place}위`, team, outcome, [wins, draws, losses].join("–")]);
+    appendTeamForm(row.cells[1], form.get(team));
   });
   renderPagedTable(frame, table);
   const note = entry.mode === "test"
@@ -762,6 +774,7 @@ function renderArchivedConferenceStandings(entry) {
   options.setAttribute("role", "group");
   options.setAttribute("aria-label", "콘퍼런스 선택");
   const standings = document.createElement("div");
+  const form = archivedTeamForm(entry, true);
   const buttons = conferenceNames.map((name, index) => {
     const button = leagueElement("button", name);
     button.type = "button";
@@ -770,7 +783,7 @@ function renderArchivedConferenceStandings(entry) {
   });
   function select(index) {
     buttons.forEach((button, position) => button.setAttribute("aria-pressed", String(index === position)));
-    standings.replaceChildren(buildConferenceStandingsTable(conferenceNames[index], entry.conferenceStandings[index]));
+    standings.replaceChildren(buildConferenceStandingsTable(conferenceNames[index], entry.conferenceStandings[index], form));
   }
   options.append(...buttons);
   section.append(options, standings);

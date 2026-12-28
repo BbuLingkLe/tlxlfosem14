@@ -1,22 +1,59 @@
 const matchupMinimumGames = 5;
 
+function seasonMatchRounds(year, includeUpcoming = false) {
+  const archive = progress.seasonResults[year - 1]?.matchRounds;
+  if (archive) return archive;
+  if (year !== progress.season) return [];
+  const conference = progress.conferenceLeague;
+  const regularMatchdays = conference?.matchdays.length;
+  if (!includeUpcoming) return labelMatchRounds(playedMatchRounds(), regularMatchdays);
+
+  if (conference) {
+    const rounds = [...conference.matchdays, ...conference.playoffRounds];
+    const next = nextConferencePlayoffPairs(conference);
+    if (next.length) rounds.push(next);
+    return labelMatchRounds(rounds, regularMatchdays);
+  }
+
+  if (!progress.leagueGroups.length) return [];
+  const groupRounds = pairings.map((_, index) => progress.leagueGroups.flatMap(group => group.rounds[index]));
+  const rounds = [...groupRounds, ...playedMatchRounds().slice(pairings.length)];
+  const stage = progress.knockoutStages.length;
+  if (progress.roundsPlayed === pairings.length && stage < stageNames.length) {
+    if (stage === 2 && progress.leagueMode === "test") {
+      rounds.push(storyboardSemifinalLegs.flatMap((leg, index) => leg.map(([home, away]) => ({
+        home, away, archiveLabel: `4강 ${index + 1}차전`
+      }))));
+    } else {
+      const next = nextKnockoutPairs(stage).map(([home, away]) => ({ home, away, archiveLabel: stageNames[stage] }));
+      if (stage === 3) {
+        const [home, away] = thirdPlacePair();
+        next.unshift({ home, away, archiveLabel: "3·4위전" });
+      }
+      rounds.push(next);
+    }
+  }
+  return labelMatchRounds(rounds);
+}
+
+function fixturesForTeam(team, year, rounds) {
+  return rounds.flatMap(({ label, matches }) => matches.filter(({ home, away }) => home === team || away === team)
+    .map(match => {
+      const opponent = match.home === team ? match.away : match.home;
+      const stage = !match.archiveLabel || progress.conferenceLeague ? label
+        : label.startsWith("조별") ? `${label} · ${match.archiveLabel}` : match.archiveLabel;
+      return { year, stage, opponent, match };
+    }));
+}
+
 function collectHeadToHead(team, season) {
   const opponents = new Map();
   for (let year = 1; year <= progress.season; year++) {
     if (season && year !== Number(season)) continue;
-    const archived = progress.seasonResults[year - 1];
-    const rounds = archived?.matchRounds ?? (year === progress.season
-      ? labelMatchRounds(playedMatchRounds(), progress.conferenceLeague?.matchdays.length)
-      : []);
-    for (const { label, matches } of rounds) {
-      for (const match of matches) {
-        if (!match.score || (match.home !== team && match.away !== team)) continue;
-        const opponent = match.home === team ? match.away : match.home;
-        if (!opponents.has(opponent)) opponents.set(opponent, []);
-        const stage = !match.archiveLabel || progress.conferenceLeague ? label
-          : label.startsWith("조별") ? `${label} · ${match.archiveLabel}` : match.archiveLabel;
-        opponents.get(opponent).push({ year, stage, match });
-      }
+    for (const fixture of fixturesForTeam(team, year, seasonMatchRounds(year))) {
+      if (!fixture.match.score) continue;
+      if (!opponents.has(fixture.opponent)) opponents.set(fixture.opponent, []);
+      opponents.get(fixture.opponent).push(fixture);
     }
   }
   return opponents;
@@ -44,6 +81,8 @@ function renderDataCenter() {
   const season = document.querySelector("#data-center-season");
   const result = document.querySelector("#data-center-result");
   const filters = progress.dataCenter ??= { team: coachTeam, opponent: "", season: "" };
+  const viewButtons = [...document.querySelectorAll("[data-center-view]")];
+  filters.view ??= "headToHead";
   const schools = [...allTeams].sort((a, b) => a.localeCompare(b, "ko"));
   const option = (label, value = label) => {
     const element = leagueElement("option", label);
@@ -52,11 +91,19 @@ function renderDataCenter() {
   };
   team.replaceChildren(...schools.map(school => option(school)));
   team.value = filters.team;
-  season.replaceChildren(option("전체 시즌", ""), ...Array.from({ length: progress.season }, (_, index) => {
-    const year = progress.season - index;
-    return option(`${year}년차${index === 0 ? " · 현재" : ""}`, year);
-  }));
-  season.value = filters.season;
+  function updateViewControls() {
+    const schedule = filters.view === "schedule";
+    opponentSelect.closest("label").hidden = schedule;
+    const years = Array.from({ length: progress.season }, (_, index) => {
+      const year = progress.season - index;
+      return option(`${year}년차${index === 0 ? " · 현재" : ""}`, year);
+    });
+    season.replaceChildren(...(schedule ? years : [option("전체 시즌", ""), ...years]));
+    season.value = schedule ? filters.scheduleSeason ?? progress.season : filters.season;
+    for (const button of viewButtons) {
+      button.setAttribute("aria-pressed", String(button.dataset.centerView === filters.view));
+    }
+  }
 
   function updateOpponents() {
     if (filters.opponent === filters.team) filters.opponent = "";
@@ -66,6 +113,10 @@ function renderDataCenter() {
 
   let meetings;
   function update() {
+    if (filters.view === "schedule") {
+      renderTeamSchedule(result, filters.team, Number(season.value));
+      return;
+    }
     meetings = collectHeadToHead(filters.team, filters.season);
     showResults();
   }
@@ -124,9 +175,18 @@ function renderDataCenter() {
     showResults();
   };
   season.onchange = () => {
-    filters.season = season.value;
+    if (filters.view === "schedule") filters.scheduleSeason = season.value;
+    else filters.season = season.value;
     update();
   };
+  for (const button of viewButtons) {
+    button.onclick = () => {
+      filters.view = button.dataset.centerView;
+      updateViewControls();
+      update();
+    };
+  }
+  updateViewControls();
   updateOpponents();
   update();
 }
@@ -158,15 +218,56 @@ function buildHeadToHeadMatches(team, fixtures) {
   table.className = "data-center-table data-center-matches";
   const body = table.createTBody();
   for (const { year, stage, match } of fixtures) {
-    const [scored, conceded] = team === match.home ? match.score : [...match.score].reverse();
-    const outcome = scored > conceded ? "승" : scored < conceded ? "패" : "무";
+    const outcome = matchOutcome(match, team);
     const label = leagueElement("th", `${year}년차 · ${stage}`);
     label.scope = "row";
     if (outcome === "무" && match.winner) {
       const decision = match.decision ?? "승부차기 승리";
       label.append(leagueElement("small", `${match.winner} ${decision}`));
     }
-    body.insertRow().append(label, leagueElement("td", `${scored} : ${conceded}`), leagueElement("td", outcome));
+    const status = document.createElement("td");
+    status.append(matchResultBadge(outcome));
+    body.insertRow().append(label, leagueElement("td", scoreForSchool(match, team)), status);
   }
   return table;
+}
+
+function scoreForSchool({ home, score }, team) {
+  if (!score) return "–";
+  return home === team ? score.join(" : ") : `${score[1]} : ${score[0]}`;
+}
+
+function renderTeamSchedule(result, team, year) {
+  const fixtures = fixturesForTeam(team, year, seasonMatchRounds(year, true));
+  result.replaceChildren(leagueElement("h3", `${team} · ${year}년차 경기 일정`));
+  if (!fixtures.length) {
+    result.append(leagueElement("p", "이 시즌의 확정된 경기 일정이 없어요.", "league-rules"));
+    return;
+  }
+
+  const table = createRankingTable("시즌 경기 일정", ["라운드·상대", "스코어", "결과"]);
+  table.className = "data-center-table data-center-matches";
+  const body = table.createTBody();
+  const past = fixtures.some(({ match }) => !match.score) ? collectHeadToHead(team, "") : new Map();
+  for (const { opponent, stage, match } of fixtures) {
+    const label = leagueElement("th", opponent);
+    label.scope = "row";
+    label.append(leagueElement("small", stage));
+    const outcome = matchOutcome(match, team);
+    if (outcome === "무" && match.winner) {
+      label.append(leagueElement("small", `${match.winner} ${match.decision ?? "승부차기 승리"}`));
+    }
+    const previous = match.score ? undefined : past.get(opponent)?.at(-1);
+    if (previous) {
+      const previousLine = leagueElement("small", `직전 맞대결 ${scoreForSchool(previous.match, team)} `, "previous-match");
+      previousLine.append(matchResultBadge(matchOutcome(previous.match, team)));
+      label.append(previousLine);
+    }
+    const status = document.createElement("td");
+    status.append(matchResultBadge(outcome));
+    body.insertRow().append(label, leagueElement("td", scoreForSchool(match, team)), status);
+  }
+  const list = document.createElement("div");
+  result.append(list);
+  renderPagedTable(list, table);
 }

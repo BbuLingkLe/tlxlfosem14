@@ -438,6 +438,46 @@ function labelMatchRounds(rounds, regularMatchdays = 0) {
   });
 }
 
+function matchOutcome(match, team) {
+  if (!match.score) return "예정";
+  const own = match.home === team ? 0 : 1;
+  const difference = match.score[own] - match.score[1 - own];
+  return difference > 0 ? "승" : difference < 0 ? "패" : "무";
+}
+
+function matchResultBadge(outcome) {
+  const badge = leagueElement("span", outcome, "match-result-badge");
+  badge.dataset.outcome = outcome;
+  return badge;
+}
+
+function collectRecentForm(rounds) {
+  const form = new Map();
+  for (const matches of rounds) {
+    for (const match of matches) {
+      if (!match.score) continue;
+      for (const team of [match.home, match.away]) {
+        if (!form.has(team)) form.set(team, []);
+        const outcomes = form.get(team);
+        outcomes.push(matchOutcome(match, team));
+        if (outcomes.length > 5) outcomes.shift();
+      }
+    }
+  }
+  return form;
+}
+
+function addTeamFormHeading(table) {
+  table.tHead.rows[0].cells[1].append(leagueElement("small", "최근 5경기", "team-form-heading"));
+}
+
+function appendTeamForm(cell, outcomes = []) {
+  const form = leagueElement("div", outcomes.length ? "" : "–", "team-form");
+  if (outcomes.length) form.title = "왼쪽부터 오래된 경기";
+  form.append(...outcomes.map(matchResultBadge));
+  cell.append(form);
+}
+
 function updatePlayerRankings() {
   const stage = progress.knockoutStages.length;
   const label = stage ? `${stageNames[stage - 1]} 후`
@@ -491,6 +531,7 @@ function appendRankingRow(body, team, values) {
   const row = body.insertRow();
   if (team === coachTeam) row.className = "hanbit";
   row.append(...values.map(value => leagueElement("td", value)));
+  return row;
 }
 
 function renderTournamentRanking() {
@@ -503,6 +544,8 @@ function renderTournamentRanking() {
   const finished = stage === stageNames.length;
   rankingUpdate.textContent = stage ? `${stageNames[stage - 1]} 후` : `조별 ${progress.roundsPlayed}R 후`;
   const table = createRankingTable("작년 전국 랭킹과 이번 대회 랭킹 비교", ["현재", "학교", "작년", "변화", "골득실"]);
+  addTeamFormHeading(table);
+  const form = collectRecentForm(playedMatchRounds());
   const body = table.createTBody();
   let position = 1;
   const records = calculateTournamentRanking();
@@ -513,9 +556,10 @@ function renderTournamentRanking() {
     }
     const lastYear = progress.ranks.get(record.team);
     const difference = record.difference > 0 ? `+${record.difference}` : record.difference;
-    appendRankingRow(body, record.team, [
+    const row = appendRankingRow(body, record.team, [
       `${position}위`, record.team, lastYear ? `${lastYear}위` : "미랭크", rankingMovement(lastYear, position), difference
     ]);
+    appendTeamForm(row.cells[1], form.get(record.team));
   });
   renderPagedTable(rankingTable, table);
 }
@@ -557,6 +601,8 @@ function renderLeague() {
     cell.scope = "col";
     head.append(cell);
   }
+  addTeamFormHeading(table);
+  const form = collectRecentForm(group.rounds.slice(0, standingsRound));
   const body = table.createTBody();
   standings(group, standingsRound).forEach((record, index) => {
     const row = body.insertRow();
@@ -566,6 +612,7 @@ function renderLeague() {
     for (const value of [position, record.team, record.played, record.scored, difference, record.points]) {
       row.append(leagueElement("td", value));
     }
+    appendTeamForm(row.cells[1], form.get(record.team));
   });
   const schedule = document.createElement("div");
   schedule.className = "league-schedule";
