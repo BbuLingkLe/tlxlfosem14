@@ -23,7 +23,7 @@ function createConferenceSeason(year) {
       }));
     }
   }
-  return { conferences, matchdays, playedMatchdays: 0, playoffSeeds: null, playoffRounds: [] };
+  return { conferences, matchdays, playedMatchdays: 0, playoffSeeds: null, playoffRounds: [], midseasonTransfers: [] };
 }
 
 function conferenceRoundRobin(teams, conference) {
@@ -94,6 +94,7 @@ function advanceConferenceMatchday(state) {
   if (!matches) return null;
   for (const match of matches) playConferenceMatch(match, false);
   state.playedMatchdays++;
+  runMidseasonTransferRound(state);
   if (state.playedMatchdays === state.matchdays.length) {
     state.playoffSeeds = state.conferences.map((_, index) =>
       conferenceStandings(state, index).slice(0, 6).map(({ team }) => team)
@@ -162,5 +163,8 @@ function finishConferenceSeason(state) {
   const rounds = conferencePlayedRounds(state);
   const players = [...collectPlayerTotals(rounds.flat()).values()];
   const matchRounds = labelMatchRounds(rounds, state.matchdays.length);
-  return { mode: "league", champion, runnerUp, awards: tournamentAwards(players), players, matchRounds, ranking, finishes, conferenceStandings: conferenceTables };
+  return {
+    mode: "league", champion, runnerUp, awards: tournamentAwards(players), players, matchRounds, ranking, finishes,
+    conferenceStandings: conferenceTables, midseasonTransfers: state.midseasonTransfers ?? []
+  };
 }

@@ -94,6 +94,10 @@ function renderConferenceSeason() {
   next.hidden = complete;
   next.textContent = `${played + 1}라운드 진행`;
   document.querySelector("#conference-open-playoffs").hidden = !complete;
+  const market = state.midseasonTransfers?.at(-1);
+  const openMarket = document.querySelector("#conference-midseason-transfers");
+  openMarket.hidden = market?.round !== played;
+  if (!openMarket.hidden) openMarket.textContent = `${played}라운드 이적 현황 · ${market.transfers.length}명`;
 
   for (const button of document.querySelectorAll("#conference-selector button")) {
     const conference = Number(button.dataset.conferenceIndex);

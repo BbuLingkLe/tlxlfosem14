@@ -14,26 +14,36 @@ function renderTransfers() {
     document.querySelector("#league-transfer-next").textContent = `${season + 1}년차 시작 →`;
   }
   const explanation = leagueElement("p", league
-    ? "리그 결승이 끝나면 학교 명성, 지난 시즌 성적, 이번 시즌 성적과 순위를 바탕으로 이적이 자동으로 결정돼요."
+    ? `정규리그 ${midseasonTransferRounds.first}~${midseasonTransferRounds.last}라운드 종료 후, 같은 콘퍼런스의 상위권 팀에서 하위권 팀으로 최대 1명씩 이적해요. 리그 결승 후에는 시즌 종료 이적 시장이 열려요.`
     : "학교 명성, 지난 시즌 성적, 이번 대회 성적과 순위를 바탕으로 대회가 끝나면 이적이 자동으로 결정돼요.", "league-rules");
-  const windows = seasonResults.flatMap(({ transfers }, index) => Array.isArray(transfers)
-    ? [{ year: index + 1, transfers }]
-    : []).reverse();
+  const windows = seasonResults.flatMap(({ transfers, midseasonTransfers }, index) => {
+    const year = index + 1;
+    const rounds = (midseasonTransfers ?? []).map(window => ({ year, ...window }));
+    if (Array.isArray(transfers)) rounds.push({ year, transfers });
+    return rounds;
+  });
+  if (league && !seasonResults[season - 1]) {
+    windows.push(...(progress.conferenceLeague.midseasonTransfers ?? []).map(window => ({ year: season, ...window })));
+  }
+  windows.reverse();
   root.replaceChildren(explanation);
 
   if (!windows.length) {
-    const firstWindow = league ? `${season}년차 리그 결승을 마치면` : "1년차 대회를 마치면";
-    root.append(leagueElement("p", `${firstWindow} 첫 이적 결과를 볼 수 있어요.`, "league-rules"));
+    const empty = league ? "저장된 이적 내역이 없어요." : "1년차 대회를 마치면 첫 이적 결과를 볼 수 있어요.";
+    root.append(leagueElement("p", empty, "league-rules"));
     return;
   }
 
   const history = leagueElement("section", "", "transfer-history");
   history.setAttribute("aria-labelledby", "transfer-window-title");
-  const windowTitle = year => `${year}년차 ${league ? "리그 결승 후" : "대회 종료 후"}`;
-  function showWindow({ year, transfers }) {
-    const title = leagueElement("h3", windowTitle(year));
+  const windowTitle = ({ year, round }) =>
+    `${year}년차 ${round ? `${round}라운드 종료 후` : league ? "리그 결승 후" : "대회 종료 후"}`;
+  function showWindow(window) {
+    const { year, round, transfers } = window;
+    const title = leagueElement("h3", windowTitle(window));
     title.id = "transfer-window-title";
-    const effect = year === season ? `${year + 1}년차 시작부터 반영돼요.` : `${year + 1}년차 시작 때 반영됐어요.`;
+    const effect = round ? `${round + 1}라운드부터 새 소속으로 출전해요.`
+      : year === season ? `${year + 1}년차 시작부터 반영돼요.` : `${year + 1}년차 시작 때 반영됐어요.`;
     const result = transfers.length ? `${transfers.length}명 이적 · ${effect}` : "이 시기에는 이적한 선수가 없어요.";
     history.replaceChildren(title, leagueElement("p", result, "league-rules"));
     if (!transfers.length) return;
@@ -42,7 +52,7 @@ function renderTransfers() {
     for (const { name, position, source, target, originalTeam = source } of transfers) {
       const item = leagueElement("li");
       const player = leagueElement("div", "", "transfer-person");
-      const team = year === season ? source : target;
+      const team = !round && year === season ? source : target;
       player.append(playerNameElement({ name, team, originalTeam }, "strong"), leagueElement("small", positionNames[position]));
       const schools = leagueElement("div", "", "transfer-schools");
       schools.append(leagueElement("span", source), leagueElement("span", "→"), leagueElement("strong", target));
@@ -57,9 +67,9 @@ function renderTransfers() {
     const label = leagueElement("label", "이적 시기");
     const selector = leagueElement("select", "", "transfer-season-select");
     selector.id = label.htmlFor = "transfer-season-select";
-    for (const { year } of windows) {
-      const option = leagueElement("option", windowTitle(year));
-      option.value = String(year);
+    for (const window of windows) {
+      const option = leagueElement("option", windowTitle(window));
+      option.value = window.round ? `${window.year}-${window.round}` : String(window.year);
       selector.append(option);
     }
     selector.addEventListener("change", () => showWindow(windows[selector.selectedIndex]));

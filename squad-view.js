@@ -137,10 +137,10 @@ function buildSquadTransfers(transfers) {
     return history;
   }
   const list = leagueElement("ul", "", "transfer-list");
-  for (const { season, source, target, pending } of transfers) {
+  for (const { season, round, source, target, pending } of transfers) {
     const item = document.createElement("li");
     const time = leagueElement("div", "", "squad-transfer-time");
-    time.append(leagueElement("strong", `${season}년차 대회 종료 후`));
+    time.append(leagueElement("strong", `${season}년차 ${round ? `${round}라운드` : "대회"} 종료 후`));
     if (pending) time.append(leagueElement("small", `${season + 1}년차 합류 예정`));
     const schools = leagueElement("div", "", "transfer-schools");
     schools.append(leagueElement("span", source), leagueElement("span", "→"), leagueElement("strong", target));

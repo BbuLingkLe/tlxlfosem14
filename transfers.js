@@ -2,6 +2,8 @@ const transferRosters = new Map();
 const transferPlayerOrigins = new Map();
 const transferRatingPoints = new Map();
 const appliedTransferWindows = new WeakSet();
+const midseasonTransferRounds = { first: 16, last: 20 };
+const midseasonClubLimit = 2;
 
 function transfersEnabled() {
   return gameMode === "transfer" || gameMode === "league";
@@ -29,6 +31,63 @@ function eligibleTransferPlayers(team) {
       .filter(name => typeof name === "string" && name.trim() && !/^(골키퍼|수비수|미드필더|공격수)\s*\d+$/.test(name))
       .map(name => ({ name, position }))
   );
+}
+
+function runMidseasonTransferRound(state) {
+  const round = state.playedMatchdays;
+  if (round < midseasonTransferRounds.first || round > midseasonTransferRounds.last) return;
+  const market = state.midseasonTransfers ??= [];
+  if (market.some(window => window.round === round)) return;
+
+  const earlierMoves = market.flatMap(window => window.transfers);
+  const moved = new Set(earlierMoves.map(move => playerKey({ team: move.originalTeam, name: move.name })));
+  const departures = new Map();
+  const arrivals = new Map();
+  for (const { source, target } of earlierMoves) {
+    departures.set(source, (departures.get(source) ?? 0) + 1);
+    arrivals.set(target, (arrivals.get(target) ?? 0) + 1);
+  }
+
+  const transfers = [];
+  for (const [conference] of state.conferences.entries()) {
+    const standings = conferenceStandings(state, conference);
+    const split = Math.floor(standings.length / 2);
+    const sources = standings.slice(0, split).filter(({ team }) => (departures.get(team) ?? 0) < midseasonClubLimit);
+    const targets = standings.slice(split).filter(({ team }) => (arrivals.get(team) ?? 0) < midseasonClubLimit);
+    const move = selectMidseasonTransfer(sources, targets, moved);
+    if (move) transfers.push(move);
+  }
+  const window = { round, transfers };
+  applyTransferWindow(window);
+  market.push(window);
+}
+
+function selectMidseasonTransfer(sources, targets, moved) {
+  const destinations = targets.map(record => ({ ...record, roster: getCurrentRoster(record.team) }));
+  const candidates = [];
+  for (const { team: source, points } of sources) {
+    const roster = getCurrentRoster(source);
+    const originalSize = Object.values(recordedRosters[source] ?? {}).flat().length;
+    const players = eligibleTransferPlayers(source);
+    if (players.length <= Math.max(1, Math.ceil(originalSize * 0.60))) continue;
+    for (const { name, position } of players) {
+      const originalTeam = getPlayerOrigin(source, name);
+      if (moved.has(playerKey({ team: originalTeam, name })) || roster[position].length <= formation[position]) continue;
+      const ability = playerAbility({ name, team: source, originalTeam, position, storyAbility: getStoryAbility(source, name, originalTeam) });
+      const lineupImprovement = ability - 40;
+      if (lineupImprovement <= 0) continue;
+      for (const target of destinations) {
+        const depth = target.roster[position]?.length ?? 0;
+        if (target.points >= points || depth >= formation[position]
+          || Object.values(target.roster).some(names => names.includes(name))) continue;
+        const weight = (1 + points - target.points) * (formation[position] - depth) * lineupImprovement;
+        candidates.push({ source, target: target.team, name, position, originalTeam, weight });
+      }
+    }
+  }
+  if (!candidates.length) return null;
+  const { weight, ...move } = drawTransfer(candidates, Math.random);
+  return move;
 }
 
 function planTransferWindow(result) {

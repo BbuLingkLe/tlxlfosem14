@@ -427,6 +427,7 @@ document.querySelector("#conference-next-matchday").addEventListener("click", ()
   recordGameRound();
 });
 document.querySelector("#conference-open-playoffs").addEventListener("click", () => showScreen("playoffs"));
+document.querySelector("#conference-midseason-transfers").addEventListener("click", () => showScreen("transfers"));
 document.querySelector("#conference-open-transfers").addEventListener("click", () => showScreen("transfers"));
 document.querySelector("#conference-next-playoff").addEventListener("click", () => {
   const league = progress.conferenceLeague;
