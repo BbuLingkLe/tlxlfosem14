@@ -206,6 +206,7 @@ function getPlayerProfile(player) {
   });
   const current = emptyStats();
   const career = emptyStats();
+  const previousSeasons = [];
   const transfers = [];
   const origin = player.originalTeam ?? player.team;
   let school = origin;
@@ -215,12 +216,22 @@ function getPlayerProfile(player) {
     if (!record) return;
     for (const field of Object.keys(total)) total[field] += record[field] ?? 0;
   }
+  const displayStats = ({ ratingSum, ratedMatches, ...stats }) => ({
+    ...stats, rating: ratedMatches ? ratingSum / ratedMatches : null
+  });
 
   if (!player.isSlot && progress) {
     for (const [index, result] of progress.seasonResults.entries()) {
       const season = index + 1;
       const record = seasonPlayerTotals(result).find(record => matchesPlayer(record, record.team));
-      addStats(season === progress.season ? current : career, record);
+      if (season === progress.season) {
+        addStats(current, record);
+      } else {
+        const stats = emptyStats();
+        addStats(stats, record);
+        addStats(career, stats);
+        previousSeasons.push({ season, team: record?.team ?? school, stats: displayStats(stats) });
+      }
       for (const move of result.transfers ?? []) {
         if (matchesPlayer(move, move.source)) {
           transfers.push({ season, source: move.source, target: move.target, pending: season === progress.season });
@@ -234,10 +245,8 @@ function getPlayerProfile(player) {
     }
   }
   addStats(career, current);
-  const displayStats = ({ ratingSum, ratedMatches, ...stats }) => ({
-    ...stats, rating: ratedMatches ? ratingSum / ratedMatches : null
-  });
-  return { current: displayStats(current), career: displayStats(career), transfers };
+  previousSeasons.reverse();
+  return { current: displayStats(current), career: displayStats(career), previousSeasons, transfers };
 }
 
 function tournamentAwards(players) {

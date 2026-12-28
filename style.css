@@ -281,7 +281,7 @@ summary span { float: right; color: var(--muted); font-weight: 500; }
   .transfer-list li { grid-template-columns: 1fr; }
 }
 
-#squad-team { min-height: 42px; max-width: 100%; }
+#squad-team, #squad-stats-season { min-height: 42px; max-width: 100%; }
 .squad-roster { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
 .squad-position { min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--page); }
 .squad-position h3 { margin: 0 0 8px; font-size: 14px; }
@@ -299,6 +299,7 @@ summary span { float: right; color: var(--muted); font-weight: 500; }
 .squad-stats :is(th, td) { padding: 7px 4px; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
 .squad-stats :is(th, td):first-child { text-align: left; }
 .squad-stats thead th { color: var(--muted); }
+.squad-stats thead small { display: block; margin-top: 2px; font-size: 10px; font-weight: 600; }
 .squad-transfer-time { display: grid; gap: 3px; }
 .squad-transfer-time small { color: var(--muted); }
 @media (min-width: 850px) {

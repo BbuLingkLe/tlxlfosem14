@@ -30,8 +30,8 @@ function renderSquads() {
       leagueElement("span", positionNames[player.position]),
       leagueElement("strong", `능력치 ${playerAbility(player)}`)
     );
-    const { current, career, transfers } = getPlayerProfile(player);
-    profile.replaceChildren(back, name, bio, buildSquadStats(current, career, player.position), buildSquadTransfers(transfers));
+    const stats = getPlayerProfile(player);
+    profile.replaceChildren(back, name, bio, buildSquadSeasonStats(stats, player.position), buildSquadTransfers(stats.transfers));
     list.hidden = true;
     profile.hidden = false;
     window.scrollTo(0, 0);
@@ -69,7 +69,31 @@ function renderSquads() {
   showRoster();
 }
 
-function buildSquadStats(current, career, position) {
+function buildSquadSeasonStats({ current, career, previousSeasons }, position) {
+  if (!previousSeasons.length) return buildSquadStats(current, career, position);
+
+  const section = document.createElement("div");
+  const controls = leagueElement("div", "", "league-controls");
+  const label = leagueElement("label", "지난 시즌");
+  const selector = document.createElement("select");
+  selector.id = label.htmlFor = "squad-stats-season";
+  selector.setAttribute("aria-controls", "squad-season-stats");
+  selector.append(...previousSeasons.map(({ season }) => leagueElement("option", `${season}년차`)));
+  controls.append(label, selector);
+
+  const stats = document.createElement("div");
+  stats.id = "squad-season-stats";
+  function showSeason() {
+    const previous = previousSeasons[selector.selectedIndex];
+    stats.replaceChildren(buildSquadStats(current, career, position, previous));
+  }
+  selector.addEventListener("change", showSeason);
+  showSeason();
+  section.append(controls, stats);
+  return section;
+}
+
+function buildSquadStats(current, career, position, previous) {
   const table = leagueElement("table", "", "squad-stats");
   table.setAttribute("aria-label", "선수 출전 기록");
   const head = table.createTHead().insertRow();
@@ -77,6 +101,14 @@ function buildSquadStats(current, career, position) {
     const cell = leagueElement("th", label);
     cell.scope = "col";
     head.append(cell);
+  }
+  const records = [current, career];
+  if (previous) {
+    const season = leagueElement("th", `${previous.season}년차`);
+    season.scope = "col";
+    season.append(leagueElement("small", previous.team));
+    head.append(season);
+    records.push(previous.stats);
   }
   const body = table.createTBody();
   const goalkeeperStats = position === "GK" ? [["실점", "conceded"], ["클린시트", "cleanSheets"]] : [];
@@ -89,7 +121,7 @@ function buildSquadStats(current, career, position) {
     const title = leagueElement("th", label);
     title.scope = "row";
     row.append(title);
-    for (const stats of [current, career]) {
+    for (const stats of records) {
       const value = key === "rating" ? stats.rating?.toFixed(2) ?? "—" : stats[key].toLocaleString("ko-KR");
       row.append(leagueElement("td", value));
     }
