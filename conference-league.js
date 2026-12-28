@@ -105,6 +105,16 @@ function advanceConferenceMatchday(state) {
 function nextConferencePlayoffPairs(state) {
   const round = state.playoffRounds.length;
   if (!state.playoffSeeds || round >= conferencePlayoffLabels.length) return [];
+  if (round === 2) {
+    const [east, west] = state.playoffSeeds.map((seeds, conference) => state.playoffRounds[1]
+      .filter(match => match.conference === conference)
+      .map(match => match.winner)
+      .sort((a, b) => seeds.indexOf(a) - seeds.indexOf(b)));
+    return [
+      conferenceFixture(east[0], west[1], null, conferencePlayoffLabels[round]),
+      conferenceFixture(west[0], east[1], null, conferencePlayoffLabels[round])
+    ];
+  }
   if (round === 3) {
     const standings = state.conferences.flatMap((_, index) => conferenceStandings(state, index));
     const finalists = new Set(state.playoffRounds[2].map(match => match.winner));
@@ -115,11 +125,9 @@ function nextConferencePlayoffPairs(state) {
     const [first, second, third, fourth, fifth, sixth] = teams;
     const fixture = (home, away) => conferenceFixture(home, away, conference, conferenceNames[conference]);
     if (round === 0) return [fixture(third, sixth), fixture(fourth, fifth)];
-    const winners = state.playoffRounds[round - 1]
+    const winners = state.playoffRounds[0]
       .filter(match => match.conference === conference).map(match => match.winner);
-    if (round === 1) return [fixture(first, winners[1]), fixture(second, winners[0])];
-    winners.sort((a, b) => teams.indexOf(a) - teams.indexOf(b));
-    return [fixture(winners[0], winners[1])];
+    return [fixture(first, winners[1]), fixture(second, winners[0])];
   });
 }
 

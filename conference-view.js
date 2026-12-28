@@ -212,21 +212,34 @@ function renderConferencePlayoffs() {
 
   const matches = state.playoffRounds[view.playoffRound] ?? nextConferencePlayoffPairs(state);
   const finalRound = view.playoffRound === conferencePlayoffLabels.length - 1;
-  const groups = finalRound ? [null] : [0, 1];
-  fixtures.replaceChildren(...groups.map(conference => {
+  const crossRound = view.playoffRound === 2 && matches.every(({ conference }) => conference === null);
+  const context = team => {
+    const conference = state.playoffSeeds.findIndex(seeds => seeds.includes(team));
+    const seed = state.playoffSeeds[conference].indexOf(team) + 1;
+    return `${state.conferences[conference].name} ${seed}위`;
+  };
+  let groups;
+  if (finalRound) {
+    groups = [{ title: "리그 결승", games: matches }];
+  } else if (crossRound) {
+    groups = matches.map((match, index) => ({
+      title: `${conferenceNames[index]} 상위 vs ${conferenceNames[1 - index]} 하위`,
+      games: [match]
+    }));
+  } else {
+    groups = state.conferences.map(({ name }, index) => ({
+      title: `${name} 콘퍼런스`,
+      games: matches.filter(match => match.conference === index)
+    }));
+  }
+  fixtures.replaceChildren(...groups.map(({ title, games }, index) => {
     const section = leagueElement("section", "", "league-schedule conference-playoff-group");
-    const title = conference === null ? "리그 결승" : `${state.conferences[conference].name} 콘퍼런스`;
     section.append(leagueElement("h3", title));
     if (view.playoffRound === 0) {
-      const [first, second] = state.playoffSeeds[conference];
+      const [first, second] = state.playoffSeeds[index];
       section.append(leagueElement("p", `준결승 직행 · 1위 ${first}, 2위 ${second}`, "league-rules"));
     }
-    const context = team => {
-      const teamConference = conference ?? state.conferences.findIndex(({ teams }) => teams.includes(team));
-      const seed = state.playoffSeeds[teamConference].indexOf(team) + 1;
-      return `${state.conferences[teamConference].name} ${seed}위`;
-    };
-    section.append(conferenceMatchList(matches.filter(match => match.conference === conference), context));
+    section.append(conferenceMatchList(games, context));
     return section;
   }));
 }
