@@ -164,13 +164,14 @@ function collectPlayerTotals(matches) {
       const { team, name, position, isSlot, storyAbility, originalTeam, goals, assists, cleanSheets } = matchRecord;
       const record = players.get(key) ?? {
         team, name, position, isSlot, storyAbility, originalTeam,
-        played: 0, goals: 0, assists: 0, cleanSheets: 0, mvpCount: 0,
+        played: 0, goals: 0, assists: 0, conceded: 0, cleanSheets: 0, mvpCount: 0,
         minutes: 0, ratingSum: 0, ratedMatches: 0
       };
       record.played++;
       record.goals += goals;
       record.assists += assists;
       record.cleanSheets += cleanSheets;
+      if (position === "GK") record.conceded += match.score[team === match.home ? 1 : 0];
       record.mvpCount += Number(key === playerKey(playerStats.mvp));
       if (!isSlot) {
         record.minutes += matchRecord.minutesPlayed;
@@ -183,8 +184,26 @@ function collectPlayerTotals(matches) {
   return players;
 }
 
+const reconstructedSeasonPlayers = new WeakMap();
+
+function seasonPlayerTotals(entry) {
+  const { players, matchRounds } = entry;
+  if (!matchRounds?.length || players?.every(({ position, ratedMatches, conceded, cleanSheets }) =>
+    ratedMatches !== undefined && (position !== "GK" || (conceded !== undefined && cleanSheets !== undefined)))) {
+    return players ?? [];
+  }
+  if (!reconstructedSeasonPlayers.has(entry)) {
+    const totals = collectPlayerTotals(matchRounds.flatMap(({ matches }) => matches));
+    reconstructedSeasonPlayers.set(entry, [...totals.values()]);
+  }
+  return reconstructedSeasonPlayers.get(entry);
+}
+
 function getPlayerProfile(player) {
-  const emptyStats = () => ({ played: 0, goals: 0, assists: 0, minutes: 0, mvpCount: 0, ratingSum: 0, ratedMatches: 0 });
+  const emptyStats = () => ({
+    played: 0, goals: 0, assists: 0, conceded: 0, cleanSheets: 0,
+    minutes: 0, mvpCount: 0, ratingSum: 0, ratedMatches: 0
+  });
   const current = emptyStats();
   const career = emptyStats();
   const transfers = [];
@@ -200,11 +219,7 @@ function getPlayerProfile(player) {
   if (!player.isSlot && progress) {
     for (const [index, result] of progress.seasonResults.entries()) {
       const season = index + 1;
-      const archived = result.players?.find(record => matchesPlayer(record, record.team));
-      const needsMatchRecords = !result.players || (archived && archived.ratedMatches === undefined);
-      const record = needsMatchRecords && result.matchRounds
-        ? collectPlayerTotals(result.matchRounds.flatMap(round => round.matches)).get(playerKey({ team: school, name: player.name }))
-        : archived;
+      const record = seasonPlayerTotals(result).find(record => matchesPlayer(record, record.team));
       addStats(season === progress.season ? current : career, record);
       for (const move of result.transfers ?? []) {
         if (matchesPlayer(move, move.source)) {
@@ -356,16 +371,16 @@ function renderPlayerRankings(roundLabel, matchRounds) {
   document.querySelector("#player-ranking-tables").replaceChildren(section);
 }
 
-function renderSeasonPlayers(players, schools = []) {
+function renderSeasonPlayers(entry) {
   const section = leagueElement("section", "", "season-player-records");
   section.setAttribute("aria-label", "시즌 선수 기록");
-  const recorded = players.filter(player => !player.isSlot).sort((a, b) =>
+  const recorded = seasonPlayerTotals(entry).filter(player => !player.isSlot).sort((a, b) =>
     (b.goals + b.assists) - (a.goals + a.assists)
     || b.goals - a.goals
     || a.name.localeCompare(b.name, "ko")
     || a.team.localeCompare(b.team, "ko")
   );
-  const schoolNames = [...new Set([...schools, ...recorded.map(player => player.team)])]
+  const schoolNames = [...new Set([...entry.ranking, ...recorded.map(player => player.team)])]
     .sort((a, b) => a.localeCompare(b, "ko"));
   const label = leagueElement("label", "학교 ", "season-player-control");
   const filter = document.createElement("select");
@@ -383,7 +398,10 @@ function renderSeasonPlayers(players, schools = []) {
       results.replaceChildren(leagueElement("p", "이름이 등록된 출전 선수가 없어요.", "league-rules"));
       return;
     }
-    const table = createRankingTable("시즌 선수 기록", ["포지션", "선수", "경기", "득점", "도움", "MVP"]);
+    const hasKeepers = filtered.some(({ position }) => position === "GK");
+    const goalkeeperColumns = hasKeepers ? ["실점", "클린시트"] : [];
+    const table = createRankingTable("시즌 선수 기록", ["포지션", "선수", "경기", "득점", "도움", ...goalkeeperColumns, "MVP"]);
+    table.classList.toggle("season-goalkeeper-stats", hasKeepers);
     const body = table.createTBody();
     for (const player of filtered) {
       const row = body.insertRow();
@@ -393,8 +411,14 @@ function renderSeasonPlayers(players, schools = []) {
       name.append(playerNameElement(player, "strong"), leagueElement("small", school));
       row.append(
         leagueElement("td", player.position), name, leagueElement("td", player.played),
-        leagueElement("td", player.goals), leagueElement("td", player.assists), leagueElement("td", player.mvpCount)
+        leagueElement("td", player.goals), leagueElement("td", player.assists)
       );
+      if (hasKeepers) {
+        const keeper = player.position === "GK";
+        row.append(leagueElement("td", keeper ? player.conceded ?? "—" : "—"),
+          leagueElement("td", keeper ? player.cleanSheets ?? "—" : "—"));
+      }
+      row.append(leagueElement("td", player.mvpCount));
     }
     renderPagedTable(results, table);
   }

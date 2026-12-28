@@ -31,7 +31,7 @@ function renderSquads() {
       leagueElement("strong", `능력치 ${playerAbility(player)}`)
     );
     const { current, career, transfers } = getPlayerProfile(player);
-    profile.replaceChildren(back, name, bio, buildSquadStats(current, career), buildSquadTransfers(transfers));
+    profile.replaceChildren(back, name, bio, buildSquadStats(current, career, player.position), buildSquadTransfers(transfers));
     list.hidden = true;
     profile.hidden = false;
     window.scrollTo(0, 0);
@@ -69,7 +69,7 @@ function renderSquads() {
   showRoster();
 }
 
-function buildSquadStats(current, career) {
+function buildSquadStats(current, career, position) {
   const table = leagueElement("table", "", "squad-stats");
   table.setAttribute("aria-label", "선수 출전 기록");
   const head = table.createTHead().insertRow();
@@ -79,8 +79,10 @@ function buildSquadStats(current, career) {
     head.append(cell);
   }
   const body = table.createTBody();
+  const goalkeeperStats = position === "GK" ? [["실점", "conceded"], ["클린시트", "cleanSheets"]] : [];
   for (const [label, key] of [
     ["출전 경기", "played"], ["득점", "goals"], ["도움", "assists"],
+    ...goalkeeperStats,
     ["출전 시간(분)", "minutes"], ["경기 MVP", "mvpCount"], ["평균 평점", "rating"]
   ]) {
     const row = body.insertRow();

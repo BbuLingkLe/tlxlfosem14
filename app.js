@@ -806,7 +806,7 @@ function renderSeasonArchive(entry, index) {
     [isConference ? "플레이오프 순위" : "대회 순위", () => renderSeasonPlacements(entry)],
     ["팀 기록", () => renderSeasonTeams(entry)],
     ["경기 기록", () => renderSeasonMatches(entry.matchRounds)],
-    ["선수 기록", () => renderSeasonPlayers(entry.players, entry.ranking)],
+    ["선수 기록", () => renderSeasonPlayers(entry)],
     ["개인상", () => renderAwards(entry.awards)]
   ].map(([label, build], viewIndex) => {
     const button = leagueElement("button", label);
