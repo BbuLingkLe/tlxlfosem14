@@ -275,6 +275,8 @@ summary span { float: right; color: var(--muted); font-weight: 500; }
 .transfer-person, .transfer-schools { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 8px; }
 .transfer-person small, .transfer-schools span { color: var(--muted); }
 .transfer-schools strong { color: var(--lime); }
+.transfer-schools .transfer-fee { flex-basis: 100%; color: var(--muted); }
+.transfer-investment { margin: 8px 0; color: var(--lime); font-size: 13px; font-weight: 750; }
 #transfer-next-action, #league-transfer-next-action { margin-top: 16px; }
 #transfer-next-action button, #open-transfer-window, #league-transfer-next { min-height: 42px; }
 @media (max-width: 450px) {

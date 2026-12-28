@@ -165,6 +165,7 @@ function finishConferenceSeason(state) {
   const matchRounds = labelMatchRounds(rounds, state.matchdays.length);
   return {
     mode: "league", champion, runnerUp, awards: tournamentAwards(players), players, matchRounds, ranking, finishes,
-    conferenceStandings: conferenceTables, midseasonTransfers: state.midseasonTransfers ?? []
+    conferenceStandings: conferenceTables, midseasonTransfers: state.midseasonTransfers ?? [],
+    midseasonBudgetBalances: state.midseasonBudgets
   };
 }

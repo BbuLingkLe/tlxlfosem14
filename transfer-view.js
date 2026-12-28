@@ -14,7 +14,7 @@ function renderTransfers() {
     document.querySelector("#league-transfer-next").textContent = `${season + 1}년차 시작 →`;
   }
   const explanation = leagueElement("p", league
-    ? `정규리그 ${midseasonTransferRounds.first}~${midseasonTransferRounds.last}라운드 종료 후, 같은 콘퍼런스의 상위권 팀에서 하위권 팀으로 최대 1명씩 이적해요. 리그 결승 후에는 시즌 종료 이적 시장이 열려요.`
+    ? `정규리그 ${midseasonTransferRounds.first}~${midseasonTransferRounds.last}라운드 종료 후 간이 시장이 열려요. 학교 명성과 성적에 따라 예산이 정해지고, 이적료는 판매 학교의 예산으로 들어가요. 하위권 학교는 가끔 특별 투자를 받아요. 리그 결승 후에는 시즌 종료 이적 시장이 열려요.`
     : "학교 명성, 지난 시즌 성적, 이번 대회 성적과 순위를 바탕으로 대회가 끝나면 이적이 자동으로 결정돼요.", "league-rules");
   const windows = seasonResults.flatMap(({ transfers, midseasonTransfers }, index) => {
     const year = index + 1;
@@ -39,23 +39,29 @@ function renderTransfers() {
   const windowTitle = ({ year, round }) =>
     `${year}년차 ${round ? `${round}라운드 종료 후` : league ? "리그 결승 후" : "대회 종료 후"}`;
   function showWindow(window) {
-    const { year, round, transfers } = window;
+    const { year, round, transfers, investment } = window;
     const title = leagueElement("h3", windowTitle(window));
     title.id = "transfer-window-title";
     const effect = round ? `${round + 1}라운드부터 새 소속으로 출전해요.`
       : year === season ? `${year + 1}년차 시작부터 반영돼요.` : `${year + 1}년차 시작 때 반영됐어요.`;
     const result = transfers.length ? `${transfers.length}명 이적 · ${effect}` : "이 시기에는 이적한 선수가 없어요.";
     history.replaceChildren(title, leagueElement("p", result, "league-rules"));
+    if (investment) {
+      history.append(leagueElement("p", `특별 투자 · ${investment.team} +${investment.amount} 크레딧`, "transfer-investment"));
+    }
     if (!transfers.length) return;
 
     const list = leagueElement("ul", "", "transfer-list");
-    for (const { name, position, source, target, originalTeam = source } of transfers) {
+    for (const { name, position, source, target, originalTeam = source, fee, sponsored } of transfers) {
       const item = leagueElement("li");
       const player = leagueElement("div", "", "transfer-person");
       const team = !round && year === season ? source : target;
       player.append(playerNameElement({ name, team, originalTeam }, "strong"), leagueElement("small", positionNames[position]));
       const schools = leagueElement("div", "", "transfer-schools");
       schools.append(leagueElement("span", source), leagueElement("span", "→"), leagueElement("strong", target));
+      if (fee !== undefined) {
+        schools.append(leagueElement("small", `이적료 ${fee} 크레딧${sponsored ? " · 특별 투자 영입" : ""}`, "transfer-fee"));
+      }
       item.append(player, schools);
       list.append(item);
     }
