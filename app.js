@@ -188,7 +188,10 @@ function activateGame(slot, game, transferState) {
   progress.saveRoundCount ??= slot.roundCount ?? 0;
   gameChangeVersion = savedChangeVersion = 0;
   restoreTransferState(transferState);
-  if (gameMode === "league") prepareLeagueTransferWindow();
+  if (gameMode === "league") {
+    captureConferenceOpeningPower(progress.conferenceLeague);
+    prepareLeagueTransferWindow();
+  }
   document.querySelector("#current-game-mode").textContent = gameModeLabels[gameMode];
   currentSaveName.textContent = slot.name;
   currentSaveName.hidden = false;
@@ -455,6 +458,7 @@ function advanceLeagueSeason() {
   applyTransferWindow(result);
   advanceSeasonYear(result.ranking);
   progress.conferenceLeague = createConferenceSeason(progress.season);
+  captureConferenceOpeningPower(progress.conferenceLeague);
   showScreen("regularSeason");
   markGameChanged();
 }

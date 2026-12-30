@@ -70,11 +70,59 @@ function conferenceTeamRating(team) {
     + 0.032 * previousSeasonStrength(team) + 5 * schoolPrestige(team) + leagueAdjustment;
 }
 
-function playConferenceMatch(match, playoff) {
-  const { home, away } = match;
-  const edge = conferenceTeamRating(home) - conferenceTeamRating(away) + 0.18;
+function conferencePowerRankings(state, played = state.playedMatchdays) {
+  const teams = state.conferences.flatMap(({ teams }) => teams);
+  const ratings = new Map(teams.map(team => [team, conferenceTeamRating(team)]));
+  const records = collectTeamRecords({
+    ranking: teams,
+    matchRounds: state.matchdays.slice(0, played).map(matches => ({ matches }))
+  });
+  const projectedPoints = new Map(teams.map(team => {
+    const { wins, draws } = records.get(team);
+    return [team, 3 * wins + draws];
+  }));
+  for (const matches of state.matchdays.slice(played)) {
+    for (const { home, away } of matches) {
+      const { homeWinChance, drawChance } = conferenceMatchChances(ratings.get(home), ratings.get(away));
+      projectedPoints.set(home, projectedPoints.get(home) + 3 * (1 - drawChance) * homeWinChance + drawChance);
+      projectedPoints.set(away, projectedPoints.get(away) + 3 * (1 - drawChance) * (1 - homeWinChance) + drawChance);
+    }
+  }
+  const rankings = new Map();
+  state.conferences.forEach(({ name, teams }) => {
+    const powerOrder = [...teams].sort((a, b) => ratings.get(b) - ratings.get(a) || a.localeCompare(b, "ko"));
+    const projectedOrder = teams.map(team => ({ team, ...records.get(team), points: projectedPoints.get(team) }))
+      .sort(compareConferenceRecords).map(({ team }) => team);
+    powerOrder.forEach((team, index) => {
+      rankings.set(team, {
+        rank: index + 1, rating: ratings.get(team), conference: name,
+        projectedRank: projectedOrder.indexOf(team) + 1
+      });
+    });
+  });
+  return rankings;
+}
+
+function captureConferenceOpeningPower(state) {
+  if (state.openingPower) return;
+  const hasTransfers = state.midseasonTransfers?.some(({ transfers }) => transfers.length > 0);
+  const round = hasTransfers ? state.playedMatchdays : 0;
+  state.openingPower = {
+    round,
+    rankings: conferencePowerRankings(state, round)
+  };
+}
+
+function conferenceMatchChances(homeRating, awayRating) {
+  const edge = homeRating - awayRating + 0.18;
   const homeWinChance = limitWinChance(1 / (1 + Math.exp(-edge)));
   const drawChance = 0.27 - 0.3 * Math.abs(homeWinChance - 0.5);
+  return { homeWinChance, drawChance };
+}
+
+function playConferenceMatch(match, playoff) {
+  const { home, away } = match;
+  const { homeWinChance, drawChance } = conferenceMatchChances(conferenceTeamRating(home), conferenceTeamRating(away));
   if (!playoff && Math.random() < drawChance) {
     const tiedGoals = goals(Math.min(...matchScoringRates(home, away)));
     match.score = [tiedGoals, tiedGoals];

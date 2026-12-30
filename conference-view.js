@@ -79,6 +79,59 @@ function conferenceMatchList(matches, contextForTeam = () => "") {
   return list;
 }
 
+function conferencePowerIndex(rating) {
+  return Number((50 + rating * 10).toFixed(1));
+}
+
+function powerRankMovement(before, after) {
+  const movement = before - after;
+  const element = leagueElement("span", rankingMovement(before, after));
+  if (movement) element.dataset.direction = movement > 0 ? "up" : "down";
+  return element;
+}
+
+function renderConferencePower(state, conference, container) {
+  const { name, teams } = state.conferences[conference];
+  const opening = state.openingPower;
+  const current = conferencePowerRankings(state);
+  const market = state.midseasonTransfers?.at(-1);
+  const heading = opening.round ? `${opening.round}R 기준` : "개막 예상";
+  const table = createRankingTable(`${name} 전력 순위`, ["전력", "학교", heading, "현재 예상", "최근 이적"]);
+  table.className = "conference-power-table";
+  table.createCaption().textContent = `${name} 전력 순위`;
+  const body = table.createTBody();
+  const order = [...teams].sort((a, b) => current.get(a).rank - current.get(b).rank);
+  for (const team of order) {
+    const { rank, rating, projectedRank } = current.get(team);
+    const original = opening.rankings.get(team).projectedRank;
+    const school = leagueElement("th", team, team === coachTeam ? "hanbit" : "");
+    school.scope = "row";
+    school.append(leagueElement("small", `전력지수 ${conferencePowerIndex(rating).toFixed(1)}`));
+    const forecast = leagueElement("td", `${projectedRank}위`);
+    const change = document.createElement("small");
+    change.append(powerRankMovement(original, projectedRank));
+    forecast.append(change);
+    const recent = leagueElement("td", "–");
+    if (market?.power) {
+      const { before, after } = market.power;
+      recent.replaceChildren(powerRankMovement(before.get(team).projectedRank, after.get(team).projectedRank));
+      const difference = conferencePowerIndex(after.get(team).rating) - conferencePowerIndex(before.get(team).rating);
+      if (difference) {
+        const score = leagueElement("small", `지수 ${difference > 0 ? "+" : ""}${difference.toFixed(1)}`);
+        score.dataset.direction = difference > 0 ? "up" : "down";
+        recent.append(score);
+      }
+    }
+    body.insertRow().append(leagueElement("td", `${rank}위`), school, leagueElement("td", `${original}위`), forecast, recent);
+  }
+  const explanation = leagueElement("p",
+    "예상 순위는 현재 승점에 남은 경기의 예상 승점을 더해 계산해요. 최근 이적 칸은 이적 직전과 직후의 예상 순위와 전력지수 변화를 보여줘요.",
+    "league-rules");
+  const baseline = opening.round ? `${opening.round}라운드 시점부터 비교` : "1라운드 전 예상이 비교 기준이에요.";
+  const latest = market ? `${market.round}라운드 이적 반영 · ${baseline}` : baseline;
+  container.replaceChildren(leagueElement("p", latest, "league-rules"), table, explanation);
+}
+
 function renderConferenceSeason() {
   const state = progress.conferenceLeague;
   const view = conferenceViewState(state);
@@ -90,6 +143,12 @@ function renderConferenceSeason() {
   }
   document.querySelector("#conference-regular-status").textContent =
     `${progress.season}년차 · ${played}/${state.matchdays.length}라운드 완료`;
+  const forecast = document.querySelector("#conference-opening-forecast");
+  forecast.hidden = played > 0;
+  if (!forecast.hidden) {
+    const { projectedRank, conference } = state.openingPower.rankings.get(coachTeam);
+    forecast.textContent = `개막 예상 · 한빛고 ${conference} ${projectedRank}위`;
+  }
   const next = document.querySelector("#conference-next-matchday");
   next.hidden = complete;
   next.textContent = `${played + 1}라운드 진행`;
@@ -117,10 +176,16 @@ function renderConferenceSeason() {
   }
   const standings = document.querySelector("#conference-standings");
   const schedule = document.querySelector("#conference-schedule");
+  const power = document.querySelector("#conference-power");
   const showingStandings = view.section === "standings";
   standings.hidden = !showingStandings;
-  schedule.hidden = showingStandings;
+  schedule.hidden = view.section !== "schedule";
+  power.hidden = view.section !== "power";
   const { name, teams } = state.conferences[view.conference];
+  if (!power.hidden) {
+    renderConferencePower(state, view.conference, power);
+    return;
+  }
   if (showingStandings) {
     standings.replaceChildren(
       buildConferenceStandingsTable(name, conferenceStandings(state, view.conference),

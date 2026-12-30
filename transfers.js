@@ -66,6 +66,7 @@ function runMidseasonTransferRound(state) {
   }));
 
   const window = { round, transfers: [] };
+  const before = conferencePowerRankings(state);
   function sign({ weight, ...move }) {
     applyPlayerMove(move);
     budgets.set(move.source, budgets.get(move.source) + move.fee);
@@ -97,6 +98,7 @@ function runMidseasonTransferRound(state) {
     if (!funded.length) break;
     sign(drawTransfer(funded, Math.random));
   }
+  if (window.transfers.length) window.power = { before, after: conferencePowerRankings(state) };
   market.push(window);
 }
 

@@ -276,6 +276,7 @@ summary span { float: right; color: var(--muted); font-weight: 500; }
 .transfer-person small, .transfer-schools span { color: var(--muted); }
 .transfer-schools strong { color: var(--lime); }
 .transfer-schools .transfer-fee { flex-basis: 100%; color: var(--muted); }
+.transfer-schools .transfer-power { flex-basis: 100%; color: var(--muted); word-break: keep-all; }
 .transfer-investment { margin: 8px 0; color: var(--lime); font-size: 13px; font-weight: 750; }
 #transfer-next-action, #league-transfer-next-action { margin-top: 16px; }
 #transfer-next-action button, #open-transfer-window, #league-transfer-next { min-height: 42px; }
@@ -329,6 +330,17 @@ summary span { float: right; color: var(--muted); font-weight: 500; }
 
 #conference-regular .primary, #conference-midseason-transfers, #conference-playoffs .primary, #conference-matchday { min-height: 42px; }
 .conference-views { padding-top: 8px; border-top: 1px solid var(--line); }
+.conference-power-table { width: 100%; table-layout: fixed; border-collapse: collapse; margin: 8px 0; font-size: 12px; }
+.conference-power-table caption { padding: 5px 0 8px; text-align: left; font-size: 15px; font-weight: 800; }
+.conference-power-table :is(th, td) { padding: 5px 3px; border-bottom: 1px solid var(--line); text-align: center; }
+.conference-power-table :is(th, td):nth-child(2) { text-align: left; word-break: keep-all; overflow-wrap: anywhere; }
+.conference-power-table thead th { width: 4em; background: #1e2b23; color: var(--muted); }
+.conference-power-table thead th:first-child { width: 2.7em; }
+.conference-power-table thead th:nth-child(2) { width: auto; }
+.conference-power-table thead th:last-child { width: 4.7em; }
+.conference-power-table small { display: block; margin-top: 2px; color: var(--muted); font-size: 10px; font-weight: 600; }
+.conference-power-table [data-direction="up"] { color: var(--lime); }
+.conference-power-table [data-direction="down"] { color: #ffc3a8; }
 .data-center-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 14px 0 18px; }
 .data-center-filters:has(> label[hidden]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .data-center-filters label { display: grid; gap: 4px; min-width: 0; color: var(--muted); font-size: 12px; font-weight: 700; }

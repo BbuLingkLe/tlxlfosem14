@@ -39,7 +39,7 @@ function renderTransfers() {
   const windowTitle = ({ year, round }) =>
     `${year}년차 ${round ? `${round}라운드 종료 후` : league ? "리그 결승 후" : "대회 종료 후"}`;
   function showWindow(window) {
-    const { year, round, transfers, investment } = window;
+    const { year, round, transfers, investment, power } = window;
     const title = leagueElement("h3", windowTitle(window));
     title.id = "transfer-window-title";
     const effect = round ? `${round + 1}라운드부터 새 소속으로 출전해요.`
@@ -61,6 +61,14 @@ function renderTransfers() {
       schools.append(leagueElement("span", source), leagueElement("span", "→"), leagueElement("strong", target));
       if (fee !== undefined) {
         schools.append(leagueElement("small", `이적료 ${fee} 크레딧${sponsored ? " · 특별 투자 영입" : ""}`, "transfer-fee"));
+      }
+      if (power) {
+        for (const school of [source, target]) {
+          const from = power.before.get(school);
+          const to = power.after.get(school);
+          schools.append(leagueElement("small",
+            `${school} · ${from.conference} 예상 ${from.projectedRank}위 → ${to.projectedRank}위`, "transfer-power"));
+        }
       }
       item.append(player, schools);
       list.append(item);
