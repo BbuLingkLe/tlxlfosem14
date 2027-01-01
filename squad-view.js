@@ -31,7 +31,8 @@ function renderSquads() {
       leagueElement("strong", `능력치 ${playerAbility(player)}`)
     );
     const stats = getPlayerProfile(player);
-    profile.replaceChildren(back, name, bio, buildSquadSeasonStats(stats, player.position), buildSquadTransfers(stats.transfers));
+    profile.replaceChildren(back, name, bio, buildSquadSeasonStats(stats, player.position),
+      buildSquadHonors(stats.honors), buildSquadTransfers(stats.transfers));
     list.hidden = true;
     profile.hidden = false;
     window.scrollTo(0, 0);
@@ -127,6 +128,32 @@ function buildSquadStats(current, career, position, previous) {
     }
   }
   return table;
+}
+
+function buildSquadHonors(honors) {
+  const section = leagueElement("section", "", "squad-honors");
+  const heading = leagueElement("h4", "수상 경력");
+  heading.id = "squad-honors-title";
+  section.setAttribute("aria-labelledby", heading.id);
+  section.append(heading);
+  if (!honors.length) {
+    section.append(leagueElement("p", "아직 수상 기록이 없어요.", "league-rules"));
+    return section;
+  }
+  const seasons = leagueElement("ul", "", "squad-honor-seasons");
+  for (const { season, competition, awards } of honors) {
+    const item = document.createElement("li");
+    const list = leagueElement("ul", "", "squad-honor-list");
+    for (const { label, team, detail } of awards) {
+      const row = document.createElement("li");
+      row.append(leagueElement("strong", detail ? `${label} · ${detail}` : label), leagueElement("span", team));
+      list.append(row);
+    }
+    item.append(leagueElement("h5", `${season}년차 · ${competition}`), list);
+    seasons.append(item);
+  }
+  section.append(seasons);
+  return section;
 }
 
 function buildSquadTransfers(transfers) {

@@ -226,6 +226,26 @@ function seasonPlayerTotals(entry) {
   return reconstructedSeasonPlayers.get(entry);
 }
 
+function seasonPlayerHonors(result, school, playedFor, matchesPlayer) {
+  const honors = [];
+  const { mvp, scorers = [], assistants = [], bestXI = [] } = result.awards ?? {};
+  for (const [label, candidates, field, unit] of [
+    ["대회 MVP", [mvp]], ["득점왕", scorers, "goals", "골"],
+    ["도움왕", assistants, "assists", "도움"], ["베스트 11", bestXI]
+  ]) {
+    const winner = candidates.find(record => record && matchesPlayer(record, playedFor.has(record.team)));
+    if (!winner) continue;
+    const detail = winner[field] > 0 ? `${winner[field]}${unit}` : "";
+    honors.push({ label, team: winner.team, detail });
+  }
+  if (playedFor.has(school)) {
+    const placement = school === result.champion ? "우승"
+      : school === result.runnerUp ? "준우승" : school === result.third ? "3위" : "";
+    if (placement) honors.push({ label: `팀 ${placement}`, team: school });
+  }
+  return honors;
+}
+
 function getPlayerProfile(player) {
   const emptyStats = () => ({
     played: 0, goals: 0, assists: 0, conceded: 0, cleanSheets: 0,
@@ -235,6 +255,7 @@ function getPlayerProfile(player) {
   const career = emptyStats();
   const previousSeasons = [];
   const transfers = [];
+  const honors = [];
   const origin = player.originalTeam ?? player.team;
   let school = origin;
   const matchesPlayer = (record, matchesSchool) => !record.isSlot && record.name === player.name
@@ -261,7 +282,7 @@ function getPlayerProfile(player) {
       addPlayerTotals(total, record);
       playedFor.add(record.team);
     }
-    return playedFor.size ? [...playedFor].join(" → ") : school;
+    return playedFor;
   }
   const displayStats = ({ ratingSum, ratedMatches, ...stats }) => ({
     ...stats, rating: ratedMatches ? ratingSum / ratedMatches : null
@@ -271,14 +292,16 @@ function getPlayerProfile(player) {
     for (const [index, result] of progress.seasonResults.entries()) {
       const season = index + 1;
       const records = seasonPlayerTotals(result);
-      if (season === progress.season) {
-        sumSeason(current, records, season, result.midseasonTransfers);
-      } else {
-        const stats = emptyStats();
-        const team = sumSeason(stats, records, season, result.midseasonTransfers);
+      const isCurrent = season === progress.season;
+      const stats = isCurrent ? current : emptyStats();
+      const playedFor = sumSeason(stats, records, season, result.midseasonTransfers);
+      if (!isCurrent) {
+        const team = playedFor.size ? [...playedFor].join(" → ") : school;
         addPlayerTotals(career, stats);
         previousSeasons.push({ season, team, stats: displayStats(stats) });
       }
+      const awards = seasonPlayerHonors(result, school, playedFor, matchesPlayer);
+      if (awards.length) honors.push({ season, competition: result.mode === "league" ? "리그" : "전국대회", awards });
       recordMoves(result.transfers ?? [], season);
     }
     if (!progress.seasonResults[progress.season - 1]) {
@@ -288,7 +311,8 @@ function getPlayerProfile(player) {
   }
   addPlayerTotals(career, current);
   previousSeasons.reverse();
-  return { current: displayStats(current), career: displayStats(career), previousSeasons, transfers };
+  honors.reverse();
+  return { current: displayStats(current), career: displayStats(career), previousSeasons, transfers, honors };
 }
 
 function tournamentAwards(players) {
